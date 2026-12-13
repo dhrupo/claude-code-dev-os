@@ -15,8 +15,8 @@ Posts: **[v1 — one rulebook, a 12-step relay](https://dev.to/dhrupo/how-i-set-
 /plugin install dev-os@dhrupo
 ```
 
-You get the relay skills (`dev-os:plan`, `dev-os:plan-check`, …), the `scout` and `review-lens` agents, the hooks,
-and `gate-install` on the agent's PATH. Then do the three steps in [After install](#after-install): a plugin can't
+You get the relay skills (`dev-os:plan`, `dev-os:plan-check`, …), the `scout`, `review-lens` and `builder` agents, the hooks,
+and `gate-install`, `lane`, `relay-loop` and `claude-relay` on the agent's PATH. Then do the three steps in [After install](#after-install): a plugin can't
 add your rulebook, your push/PR ask rules or a status line. Using Codex, Cursor or another agent, or prefer files you
 can edit? Use [Start here](#start-here) instead.
 
@@ -58,18 +58,24 @@ hook stays quiet, so nothing runs twice. To move from the copied hooks to the pl
 | `hooks/setup-check.sh` | Plugin only, `SessionStart`: says once when the push/PR ask rules are missing (a plugin can't add them) |
 | `hooks/reminder.sh` | `UserPromptSubmit`: one-paragraph rule reminder; logs prompts that look like a correction |
 | `hooks/scope-guard.sh` (+ `hooks/scope-guard.py`) | `PostToolUse`: warns (never blocks) when an edit lands outside the plan's `scope.txt` |
-| `hooks/stop-check.sh` (+ `hooks/stop-check.py`) | `Stop`: sends the agent back once for out-of-scope files, source with no test, or a weakened test |
+| `hooks/stop-check.sh` (+ `hooks/stop-check.py`) | `Stop`: sends the agent back once for out-of-scope files, source with no test, a weakened test, or a final report whose `Status:` line is missing or says COMPLETE beside a NOT_RUN check |
+| `hooks/pr-review-gate.sh` (+ `hooks/pr-review-gate.py`) | `PreToolUse(Bash)`: blocks `gh pr create` until `ponytail-review`, `/simplify` and `/code-review` ran on this repo and branch |
+| `hooks/lane-guard.sh` (+ `hooks/lane-guard.py`) | `PreToolUse` (Edit, Write): blocks an edit to a file another active lane claims, or inside a lane's frozen base |
 | `hooks/learn.sh` (+ `hooks/learn.py`) | `Stop`: a logged mistake blocks once until the `reflect` skill runs |
 | `hooks/ctx-handoff.sh` | `Stop`: offers a fresh session at ~80% context, or when a second plan starts |
 | `hooks/compact.sh` | `SessionStart(compact)`: restates the active plan and next task after compaction |
-| `hooks/skill-log.sh` | `PreToolUse(Skill)`: logs skill use, for `learn.sh` and `meditate` |
+| `hooks/skill-log.sh` | `PreToolUse(Skill)`: logs skill use with its repo and branch, for `learn.sh`, `meditate` and the PR review gate |
 | `hooks/statusline.sh` | Status line: model + context %; saves the % for `ctx-handoff.sh` |
 | `skills/plan` (+ `template/`), `plan-check`, `build-check`, `step-back` | The relay's gates; the plan template is proposal, tasks, scope.txt, evidence/ |
+| `skills/wrapup` | One wrap-up page per 🔴 task (why, what changed, before/after, not proven); step-back calls it |
+| `skills/lane` (+ `bin/lane`) | Several tasks in one repo at once: a worktree per task with a frozen base, claimed files guarded, and boss mode (one session, a `builder` agent per lane) |
 | `skills/pre-merge-review`, `post-pr-review` | Deep review of your branch (lenses + a verifier per finding); review of someone else's PR, each finding proven by running it |
 | `skills/reflect` | Turns a mistake into a check, a skill edit or a lesson |
 | `skills/meditate` | Audits rules and lessons for stale, duplicate and contradicting lines |
 | `agents/scout.md` | Read-only finder for one angle (spawn 2-4 at once) |
 | `agents/review-lens.md` | Read-only reviewer for one lens (Skeptic, Architect, Minimalist) or one finding's verifier |
+| `agents/builder.md` | Builds one slice inside one lane for the boss: red test first, then the fix, then a fixed report; never pushes |
+| `bin/relay-loop`, `bin/claude-relay` | Run `claude-relay` instead of `claude`; a handoff that ends with `relay-loop <note>` starts the next session by itself (plain `claude`, every permission prompt kept) |
 | `tests/` | 319 checks for every hook, the gate and the kit shape (`bash tests/run.sh`) |
 
 Needs: `git`, `bash`, `python3`, `jq`.
@@ -78,15 +84,17 @@ Needs: `git`, `bash`, `python3`, `jq`.
 
 Every hook is a local shell script (some start Python 3 from `hooks/*.py`). "State" is `$DEV_OS_STATE`, default
 `~/.claude/state`. `.git/` means the repo's git folder (`git rev-parse --absolute-git-dir`; in a worktree,
-`.git/worktrees/<name>/`). Git commands only read your work: `rev-parse`, `status`, `diff`, `cat-file` (`git status`
+`.git/worktrees/<name>/`). Git commands only read your work: `rev-parse`, `status`, `diff`, `cat-file`, `branch --show-current` (`git status`
 may refresh `.git/index`, as it always does).
 
 | Hook | Event | Reads | Writes | Can it stop Claude? |
 |---|---|---|---|---|
 | `reminder.sh` | `UserPromptSubmit` | your prompt | a prompt that looks like a correction: its first 120 bytes to `state/learn-<session>.jsonl` | No; adds a rule reminder |
-| `skill-log.sh` | `PreToolUse(Skill)`, `UserPromptExpansion` | the skill name | skill, folder and session id to `state/skill-usage.jsonl` | No |
+| `skill-log.sh` | `PreToolUse(Skill)`, `UserPromptExpansion` | the skill name, the repo and branch | skill, folder, session id, repo and branch to `state/skill-usage.jsonl` | No |
+| `pr-review-gate.sh` | `PreToolUse(Bash)`, `PostToolUse(Bash)` | the Bash command, `state/skill-usage.jsonl`, `state/pr-opened.jsonl` | after a PR opens: repo, branch and time to `state/pr-opened.jsonl` | Blocks `gh pr create` until the three reviews ran |
+| `lane-guard.sh` | `PreToolUse` (Edit, Write, MultiEdit, NotebookEdit) | the edited path, each lane's `lane.json` under `$DEV_OS_LANES` (default `~/.dev-os/lanes`), its `.git/dev-os-scope` and `scope.txt` | nothing | Blocks an edit to another lane's claimed file |
 | `scope-guard.sh` | `PostToolUse` (Edit, Write, MultiEdit, NotebookEdit) | the edited path, `.git/dev-os-scope`, the plan's `scope.txt` | nothing | No; adds a warning |
-| `stop-check.sh` | `Stop` | `git status`/`diff`, the plan's `scope.txt` | `.git/dev-os-scope.warned`, `state/learn-<session>.jsonl` | Once per new set of problems |
+| `stop-check.sh` | `Stop` | `git status`/`diff`, the plan's `scope.txt`, the last reply in the session transcript | `.git/dev-os-scope.warned`, `state/learn-<session>.jsonl` | Once per new set of problems |
 | `learn.sh` | `Stop` | `state/learn-<session>.jsonl`, `state/skill-usage.jsonl` | `state/learn-<session>.warned` | Once per new set of mistakes |
 | `ctx-handoff.sh` | `Stop` | `.git/dev-os-scope`, `state/ctx-<session>.txt` | `state/plans-<session>.txt`, `state/ctx-<session>.asked`; deletes `state/ctx-*`, `learn-*` and `plans-*` files 8 or more days old | Once per new plan, once at 80% context |
 | `compact.sh` | `SessionStart(compact)` | `.git/dev-os-scope`, the plan's `tasks.md` | nothing | No; restates the plan |
@@ -113,7 +121,7 @@ cp -n "$KIT/claude.gitignore" ~/.claude/.gitignore
 
 ```bash
 cp -n "$KIT/CLAUDE.md" "$KIT/lessons.md" ~/.claude/
-mkdir -p ~/.claude/bin; cp -n "$KIT/bin/gate-install" ~/.claude/bin/
+mkdir -p ~/.claude/bin; cp -n "$KIT"/bin/{gate-install,lane,relay-loop,claude-relay} ~/.claude/bin/
 ```
 
 **3. Turn on the test gate in a project** (one line: the command that runs that project's tests):
@@ -195,6 +203,37 @@ cp "$KIT"/hooks/{learn,scope-guard,stop-check}.{sh,py} ~/.claude/hooks/
 A plugin-only install gets this with the plugin update. If you also wired copied hooks by hand, run the command above:
 the plugin steps aside for them.
 
+## Upgrading to 3.0.0
+
+3.0.0 brings the relay in line with how it is used every day:
+
+- One stop before the build: the repro (1b), the plan (2) and its check (3) go out together with "Build it?".
+- The hand test (5b) runs after step 9, as one stop with the PR preview; "ship" starts step 10.
+- build-check owns the one covering run; step 9 reruns only tests for files changed after it. Never the whole suite.
+- The step 6 review loop stops after round 2. Unreviewed fixes go under `Not proven:`.
+- Final reports read PASS / FAIL / NOT_RUN / BLOCKED / N/A with one `Status:` line; stop-check sends back COMPLETE beside a NOT_RUN.
+- New: `pr-review-gate.sh` (no PR before the step 6 reviews), the `wrapup` skill, `lane` + the `builder` agent, and `relay-loop` + `claude-relay`.
+- Gone: the `explain-this` skill and the step 10 teach gate.
+
+Copy install (`cp -n` keeps old copies, so overwrite the changed files):
+
+```bash
+(cd ~/.claude && git add -A && git commit -m "Before 3.0.0")   # one commit to undo with git revert
+cp "$KIT"/hooks/{stop-check.py,skill-log.sh,reminder.sh,ctx-handoff.sh} ~/.claude/hooks/
+cp -n "$KIT"/hooks/{pr-review-gate,lane-guard}.{sh,py} ~/.claude/hooks/; chmod +x ~/.claude/hooks/*.sh
+for s in build-check plan plan-check pre-merge-review post-pr-review reflect step-back meditate; do cp -R "$KIT/skills/$s/." ~/.claude/skills/$s/; done
+cp -Rn "$KIT/skills/wrapup" "$KIT/skills/lane" ~/.claude/skills/
+cp "$KIT/agents/review-lens.md" ~/.claude/agents/; cp -n "$KIT/agents/builder.md" ~/.claude/agents/
+cp -n "$KIT"/bin/{lane,relay-loop,claude-relay} ~/.claude/bin/
+rm -rf ~/.claude/skills/explain-this
+```
+
+Then wire the two new hooks from `settings.example.json` (`PreToolUse` Bash and Edit/Write, `PostToolUse` Bash).
+Copied the skills into `~/.agents/skills` for Codex? Copy the same skills there and remove its `explain-this` too.
+
+Plugin or copy install, the rulebook is yours: diff `~/.claude/CLAUDE.md` against `$RAW/CLAUDE.md` (sections 1, 2, 3,
+4 and 6 changed), then re-sync any `AGENTS.md` copy.
+
 ## Upgrading to 2.2.0
 
 2.2.0 moves code review out of `build-check` into the step 6 review loop. `cp -n` keeps your old copies: the old
@@ -233,6 +272,7 @@ and 6 grew). Then do "Upgrading to 2.2.0" above.
 
 - `permissions.ask` matches command text: the kit asks for `git push`, `git -C <dir> push` and `gh pr create`, but
   other spellings (`git -c x=y push`, `env … git push`) slip past. The test gate and branch protection are the backstops.
+- `pr-review-gate.sh` catches `gh pr create` (also behind `env`, `bash -c`, `cd … &&`), not a PR opened with `gh api` or in the browser.
 - Skill pinning (`skills.lock`, overlays, a sync script) is described in the v1 post but not shipped here.
 
 ## Make it yours

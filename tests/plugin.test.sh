@@ -12,7 +12,7 @@ assert_contains "marketplace has an owner" "$(jq -r '.owner.name // empty' "$M" 
 PV=$(jq -r .version "$P" 2>/dev/null); MV=$(jq -r '.plugins[] | select(.name=="dev-os") | .version' "$M" 2>/dev/null)
 assert_contains "plugin has a semver version (got $PV)" "$(printf '%s' "$PV" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$')" "$PV"
 assert_contains "plugin.json alone owns the version (marketplace has none)" "[$MV]" "[null]"
-assert_contains "plugin version is 2.3.0" "$PV" "2.3.0"
+assert_contains "plugin version is 3.0.0" "$PV" "3.0.0"
 assert_contains "listing links to support (GitHub issues)" "[$(jq -r '.supportUrl // empty' "$P" 2>/dev/null)]" "[https://github.com/dhrupo/claude-code-dev-os/issues]"
 assert_contains "listing links to documentation (README)" "[$(jq -r '.documentationUrl // empty' "$P" 2>/dev/null)]" "[https://github.com/dhrupo/claude-code-dev-os#readme]"
 assert_contains "listing links to the privacy section" "[$(jq -r '.privacyPolicyUrl // empty' "$P" 2>/dev/null)]" "[https://github.com/dhrupo/claude-code-dev-os#privacy]"
@@ -103,7 +103,7 @@ assert_contains "setup-check.sh creates a private state folder" "[$(ls -ld "$W/s
 assert_contains "setup-check.warned is private" "[$(ls -l "$W/st-setup/setup-check.warned" 2>/dev/null | cut -c1-10)]" "[-rw-------]"
 assert_contains "settings.example.json asks for git -C push too" "$(jq -r '.permissions.ask | join(" ")' settings.example.json)" 'Bash(git -C * push *)'
 assert_not_contains "Known gaps no longer says git -C is uncaught" "$(sed -n '/^## Known gaps/,/^## Make/p' README.md)" 'does not catch `git -C . push`'
-for f in .claude-plugin/ hooks/hooks.json hooks/setup-check.sh hooks/dedupe.sh hooks/learn.py hooks/scope-guard.py hooks/stop-check.py; do
+for f in .claude-plugin/ hooks/hooks.json hooks/setup-check.sh hooks/dedupe.sh hooks/learn.py hooks/scope-guard.py hooks/stop-check.py hooks/pr-review-gate.py hooks/lane-guard.py; do
   assert_contains "README inventory lists $f" "$(sed -n "/^## What's inside/,/^## Start here/p" README.md)" "$f"
 done
 
@@ -112,7 +112,7 @@ SH=$(ls hooks/*.sh 2>/dev/null)
 assert_not_contains "hook scripts found" "[$(printf '%s' "$SH" | wc -w | tr -d ' ')]" "[0]"
 assert_contains "no hook runs inline python3 -c" "[$(grep -l 'python3 -c' $SH 2>/dev/null)]" "[]"
 mkdir -p "$W/proj"; printf 'raise SystemExit("project json.py loaded")\n' > "$W/proj/json.py"
-for h in learn scope-guard stop-check; do
+for h in learn scope-guard stop-check pr-review-gate lane-guard; do
   assert_contains "hooks/$h.sh execs its .py isolated (-I)" "$(cat "hooks/$h.sh")" 'exec python3 -I "$PY"'
   assert_contains "hooks/$h.sh points PY at $h.py" "$(cat "hooks/$h.sh")" "PY=\"\$(dirname \"\$0\")/$h.py\""
   assert_contains "hooks/$h.py exists" "$(test -s "hooks/$h.py" && echo yes)" "yes"

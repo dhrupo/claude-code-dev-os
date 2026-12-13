@@ -129,4 +129,10 @@ assert_contains "skill map names wrapup" "$(grep '^| Wrap-up' CLAUDE.md)" "\`wra
 assert_contains "enforced list names the PR review gate" "$(sed -n '/^## 6\./,/^## 7\./p' CLAUDE.md)" "PreToolUse(Bash) \`pr-review-gate.sh\`"
 assert_contains "enforced list names the lane guard" "$(sed -n '/^## 6\./,/^## 7\./p' CLAUDE.md)" "PreToolUse \`lane-guard.sh\`"
 assert_contains "handoff ends with relay-loop" "$(cat CLAUDE.md)" "A handoff ends with \`bin/relay-loop\`"
+for row in '`hooks/pr-review-gate.sh`' '`hooks/lane-guard.sh`' '`skills/wrapup`' '`skills/lane`' '`bin/relay-loop`' '`bin/lane`' '`agents/builder.md`'; do
+  assert_contains "README lists $row" "$(grep '^| ' README.md)" "$row"
+done
+assert_contains "3.0.0 upgrade copies the new hooks" "$U30" 'cp -n "$KIT"/hooks/{pr-review-gate,lane-guard}.{sh,py} ~/.claude/hooks/'
+assert_contains "3.0.0 upgrade copies the new skills" "$U30" 'cp -Rn "$KIT/skills/wrapup" "$KIT/skills/lane" ~/.claude/skills/'
+assert_contains "3.0.0 upgrade overwrites changed hooks" "$U30" 'cp "$KIT"/hooks/{stop-check.py,skill-log.sh,reminder.sh,ctx-handoff.sh} ~/.claude/hooks/'
 summary
