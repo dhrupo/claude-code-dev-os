@@ -1,0 +1,35 @@
+#!/bin/bash
+# relay-loop <handoff.html|handoff.md>
+# Run at the end of a handoff: leaves a note for bin/claude-relay, then ends this session so the next one starts from the handoff.
+HANDOFF="${1:-}"
+STATE="${DEV_OS_STATE:-$HOME/.claude/state}"
+
+[ -n "$HANDOFF" ] || { echo "usage: relay-loop <handoff file>" >&2; exit 2; }
+[ -f "$HANDOFF" ] || { echo "relay-loop: handoff file not found: $HANDOFF" >&2; exit 2; }
+HANDOFF="$(cd "$(dirname "$HANDOFF")" && pwd -P)/$(basename "$HANDOFF")"
+
+fall_back() { echo "relay-loop: $1; nothing ended. Give the start command by hand instead."; exit 1; }
+
+# Prefer the folder the handoff's own "cd <dir> &&" line names; the shell may have drifted.
+pick_next_folder() {
+  local dir
+  dir=$(sed -nE 's/.*cd ([^ <&]+) (&amp;&amp;|&&).*/\1/p' "$HANDOFF" | tail -1)
+  if [ -d "$dir" ]; then
+    git -C "$dir" rev-parse --show-toplevel 2>/dev/null || (cd "$dir" && pwd -P)
+    return 0
+  fi
+  git rev-parse --show-toplevel 2>/dev/null || pwd -P
+}
+
+[ -n "${DEV_OS_RELAY_LOOP:-}" ] || fall_back "not running under bin/claude-relay"
+[ -n "${CLAUDE_PID:-}" ] || fall_back "CLAUDE_PID is not set"
+TTY="${DEV_OS_RELAY_TTY:-$(ps -o tty= -p "$CLAUDE_PID" 2>/dev/null | tr -d ' ')}"
+case "$TTY" in ''|'?'|'??') fall_back "this session has no terminal" ;; esac
+
+mkdir -p "$STATE" 2>/dev/null && printf '%s\n%s\n' "$HANDOFF" "$(pick_next_folder)" > "$STATE/relay-$TTY" \
+  || fall_back "could not write the note in $STATE"
+echo "relay-loop: note left for $TTY; ending this session so the next one starts from $HANDOFF"
+# The delay lets this tool call return before the session stops.
+( sleep "${DEV_OS_RELAY_END_DELAY:-2}"; kill -TERM "$CLAUDE_PID" ) >/dev/null 2>&1 &
+disown 2>/dev/null
+exit 0
