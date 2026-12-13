@@ -13,19 +13,20 @@ def without_heredoc_bodies(text):
         if delimiter:
             delimiter = None if line.strip() == delimiter else delimiter
             continue
-        match = re.search(r"<<-?\s*[\"']?(\w+)[\"']?", line)
+        # Not <<< (here-string) and not $((1<<2)): a heredoc word starts with a letter or _.
+        match = re.search(r"(?<!<)<<-?\s*([\"']?)([A-Za-z_]\w*)\1(?!<)", line)
         if match:
-            delimiter, line = match.group(1), line[:match.start()]
+            delimiter, line = match.group(2), line[:match.start()] + line[match.end():]
         kept.append(line)
     return "\n".join(kept)
 
 
 def command_segments(text):
-    lexer = shlex.shlex(without_heredoc_bodies(text), posix=True, punctuation_chars=";&|()<>\n")
+    lexer = shlex.shlex(without_heredoc_bodies(text), posix=True, punctuation_chars=";&|()<>`\n")
     lexer.whitespace, lexer.whitespace_split, lexer.commenters = " \t", True, ""
     segments, segment = [], []
     for word in list(lexer):
-        if set(word) <= set(";&|()<>\n"):
+        if set(word) <= set(";&|()<>`\n"):
             segments.append(segment)
             segment = []
         else:
@@ -49,7 +50,7 @@ def opens_pr(text, depth=0):
     if depth > 3:
         return False
     for words in command_segments(text):
-        while words and (re.match(r"\w+=", words[0]) or os.path.basename(words[0]) in WRAPPERS or words[0].isdigit()):
+        while words and (re.match(r"\w+=", words[0]) or os.path.basename(words[0]) in WRAPPERS or words[0].isdigit() or words[0].startswith("-")):
             words = words[1:]
         if is_pr_create(words):
             return True
@@ -98,8 +99,9 @@ def main():
         return 0
     cwd = event.get("cwd", ".")
     cd = re.match(r"\s*cd\s+(\S+)\s*&&", command)
-    if cd and os.path.isdir(os.path.join(cwd, cd.group(1).strip("\"'"))):
-        cwd = os.path.join(cwd, cd.group(1).strip("\"'"))
+    target = cd and os.path.join(cwd, os.path.expandvars(os.path.expanduser(cd.group(1).strip("\"'"))))
+    if target and os.path.isdir(target):
+        cwd = target
     repo, _, branch = git(cwd, "rev-parse", "--show-toplevel", "--abbrev-ref", "HEAD").partition("\n")
     if not repo:
         return 0

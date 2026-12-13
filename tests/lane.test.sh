@@ -26,6 +26,13 @@ assert_contains "new refuses a duplicate id" "$("$LANE" new alpha "$SRC" 2>&1)" 
 B="$DEV_OS_LANES/beta/proj"
 assert_contains "--branch names the branch" "$(git -C "$B" branch --show-current)" "feat/beta"
 
+git -C "$SRC" branch keep-me "$START"
+"$LANE" new gamma "$SRC" --branch keep-me >/dev/null 2>&1
+assert_contains "new with an existing branch keeps that branch" "$(git -C "$SRC" rev-parse -q --verify refs/heads/keep-me)" "$START"
+assert_contains "new with an existing branch leaves no lane" "$(test -e "$DEV_OS_LANES/gamma" || echo none)" "none"
+perl -e 'alarm 5; exec @ARGV' "$LANE" new delta "$SRC" --base >/dev/null 2>&1
+assert_contains "new with --base and no value stops" "[$?]" "[2]"
+
 echo "# list"
 LIST=$("$LANE" list)
 assert_contains "list shows alpha" "$LIST" "alpha"

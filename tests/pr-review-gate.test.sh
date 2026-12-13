@@ -11,7 +11,7 @@ export DEV_OS_STATE=$T/state
 export CLAUDE_CONFIG_DIR=$T/cfg; mkdir -p "$T/cfg/skills/ponytail-review"; echo x > "$T/cfg/skills/ponytail-review/SKILL.md"
 
 skill() { printf '{"tool_name":"Skill","session_id":"S","cwd":"%s","tool_input":{"skill":"%s"}}' "${2:-$R}" "$1" | "$H/skill-log.sh"; }
-send()  { printf '{"hook_event_name":"%s","tool_name":"Bash","session_id":"S","cwd":"%s","tool_input":{"command":%s},"tool_response":"%s"}' "$1" "$R" "$(jq -Rn --arg c "$2" '$c')" "${3-}" | "$H/pr-review-gate.sh" 2>"$T/err"; echo $?; }
+send()  { printf '{"hook_event_name":"%s","tool_name":"Bash","session_id":"S","cwd":"%s","tool_input":{"command":%s},"tool_response":"%s"}' "$1" "${CWD:-$R}" "$(jq -Rn --arg c "$2" '$c')" "${3-}" | "$H/pr-review-gate.sh" 2>"$T/err"; echo $?; }
 run()   { send PreToolUse "$1"; }
 gate()  { run "gh $P --base main"; }
 opened() { send PostToolUse "gh $P" "https://github.com/a/b/pull/7" >/dev/null; }
@@ -54,6 +54,15 @@ expect "cd x && wrapper" "$(run "cd x && gh $P")" 2
 expect "gh pr view is not blocked" "$(run "gh pr view 7")" 0
 expect "git push is not blocked" "$(run "git push origin feat/x")" 0
 expect "the words in a body are not a PR" "$(run "echo gh $P")" 0
+expect "a heredoc body is not a PR" "$(run $'cat <<EOF > body.md\ngh '"$P"$'\nEOF')" 0
+expect "a pipe after a heredoc marker is caught" "$(run $'cat <<EOF | gh '"$P"$' --body-file -\nbody\nEOF')" 2
+expect "a shift in arithmetic is not a heredoc" "$(run $'x=$((1<<2))\ngh '"$P")" 2
+expect "a here-string is not a heredoc" "$(run "cat <<< x; gh $P")" 2
+expect "wrapper flags are skipped (nice -n 5)" "$(run "nice -n 5 gh $P")" 2
+expect "backticks are caught" "$(run "\`gh $P\`")" 2
+reviews
+expect "cd ~/repo targets that repo" "$(CWD=$O HOME=$T run "cd ~/repo && gh $P")" 0
+rm "$DEV_OS_STATE/skill-usage.jsonl"
 
 echo "# other repo or branch does not count"
 reviews "$O"
