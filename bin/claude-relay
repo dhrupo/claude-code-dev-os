@@ -1,15 +1,42 @@
 #!/bin/bash
-# claude-relay [claude args]
+# claude-relay [claude flags]
 # Runs claude. While bin/relay-loop left a note for this terminal, starts the next session from that handoff.
+# Later sessions get the same args minus -c, -r/--resume <id> and -p, so pass no prompt here: it would repeat.
 STATE="${DEV_OS_STATE:-$HOME/.claude/state}"
 TTY="${DEV_OS_RELAY_TTY:-$(ps -o tty= -p $$ | tr -d ' ')}"
 NOTE="$STATE/relay-$TTY"
 WAIT="${DEV_OS_RELAY_WAIT:-5}"
 
+next_args=(); resume_id_next=""
+for arg in "$@"; do
+  if [ -n "$resume_id_next" ]; then
+    resume_id_next=""
+    case $arg in -*) ;; *) continue ;; esac
+  fi
+  case $arg in
+    -c|--continue|-p|--print|--resume=*) ;;
+    -r|--resume) resume_id_next=1 ;;
+    *) next_args+=("$arg") ;;
+  esac
+done
+
 rm -f "$NOTE"
 DEV_OS_RELAY_LOOP=1 claude "$@"; code=$?
 while [ -f "$NOTE" ]; do
-  handoff=$(sed -n 1p "$NOTE"); folder=$(sed -n 2p "$NOTE"); rm -f "$NOTE"
+  handoff=$(sed -n 1p "$NOTE"); folder=$(sed -n 2p "$NOTE"); next_args=(); resume_id_next=""
+for arg in "$@"; do
+  if [ -n "$resume_id_next" ]; then
+    resume_id_next=""
+    case $arg in -*) ;; *) continue ;; esac
+  fi
+  case $arg in
+    -c|--continue|-p|--print|--resume=*) ;;
+    -r|--resume) resume_id_next=1 ;;
+    *) next_args+=("$arg") ;;
+  esac
+done
+
+rm -f "$NOTE"
   prompt="Read $handoff and do its Next list."
   [ -f "$handoff" ] || { echo "relay: handoff file not found: $handoff; stopping."; exit 1; }
   [ -z "$folder" ] || [ -d "$folder" ] || { echo "relay: folder not found: $folder"; exit 1; }
@@ -22,6 +49,6 @@ while [ -f "$NOTE" ]; do
     exit 130
   fi
   [ -z "$folder" ] || cd "$folder" || { echo "relay: cannot enter folder: $folder"; exit 1; }
-  DEV_OS_RELAY_LOOP=1 claude "$prompt"; code=$?
+  DEV_OS_RELAY_LOOP=1 claude "${next_args[@]}" "$prompt"; code=$?
 done
 exit $code

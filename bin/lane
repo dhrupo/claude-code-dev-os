@@ -10,7 +10,7 @@ EXIT_UNMERGED_BRANCH=6
 
 usage() {
   echo "usage: lane new <id> <repo> [--base <ref>] [--branch <name>]"
-  echo "       lane list | lane done <id> | lane rm <id> [--yes]"
+  echo "       lane list | lane done <id> | lane rm <id> [--yes] [--force]"
   exit "$EXIT_BAD_INPUT"
 }
 
@@ -87,27 +87,32 @@ is_branch_safe_to_remove() {
 }
 
 cmd_rm() {
-  local j src wt branch answer
-  require_lane "${1:-}"; j=$(lane_json_path "$1")
+  local id=${1:-} j src wt branch answer arg yes="" force=""
+  require_lane "$id"; j=$(lane_json_path "$id")
+  shift
+  for arg in "$@"; do
+    case $arg in --yes) yes=1 ;; --force) force=1 ;; *) usage ;; esac
+  done
   src=$(jq -r .src "$j"); wt=$(jq -r .branch_path "$j"); branch=$(jq -r .branch "$j")
   [ -z "$(git -C "$wt" status --porcelain 2>/dev/null)" ] || die "$EXIT_DIRTY_WORKTREE" "refusing: $wt has uncommitted changes"
-  is_branch_safe_to_remove "$src" "$wt" "$(jq -r .base_ref "$j")" "$branch" \
-    || die "$EXIT_UNMERGED_BRANCH" "refusing: $branch is not merged or fully pushed"
-  if [ "${2:-}" != --yes ]; then
-    printf 'Remove lane %s and its worktrees? [y/N] ' "$1"
+  # --force: a squash merge leaves the tip outside the base's history, so the merged check cannot see it.
+  [ -n "$force" ] || is_branch_safe_to_remove "$src" "$wt" "$(jq -r .base_ref "$j")" "$branch" \
+    || die "$EXIT_UNMERGED_BRANCH" "refusing: $branch is not merged or fully pushed (squash-merged? use --force)"
+  if [ -z "$yes" ]; then
+    printf 'Remove lane %s and its worktrees? [y/N] ' "$id"
     read -r answer; [ "$answer" = y ] || exit 1
   fi
   git -C "$src" worktree remove --force "$(jq -r .base_path "$j")"
   git -C "$src" worktree remove --force "$wt"
   git -C "$src" branch -q -D "$branch" 2>/dev/null
-  rm -rf "${LANES_ROOT:?}/$1"
-  echo "lane $1: removed"
+  rm -rf "${LANES_ROOT:?}/$id"
+  echo "lane $id: removed"
 }
 
 case ${1:-} in
   new) shift; cmd_new "$@" ;;
   list) cmd_list ;;
   done) cmd_done "${2:-}" ;;
-  rm) cmd_rm "${2:-}" "${3:-}" ;;
+  rm) shift; cmd_rm "$@" ;;
   *) usage ;;
 esac

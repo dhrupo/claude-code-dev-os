@@ -69,6 +69,12 @@ assert_contains "restart runs in the note's folder" "$(sed -n 2p "$LOG")" "$(cd 
 assert_contains "tells what it will start" "$out" "next session from"
 [ ! -f "$NOTE" ] && ok "note is consumed" || bad "note is consumed"
 
+rm -f "$LOG" "$T/ran"
+(cd "$T/work" && FAKE_HANDOFF="$HANDOFF" DEV_OS_RELAY_LOOP= DEV_OS_RELAY_WAIT=0 "$ROOT/bin/claude-relay" --model opus -c --resume abc -p >/dev/null 2>&1)
+assert_contains "relayed session keeps the launch flags" "$(sed -n 2p "$LOG")" "|1|--model opus Read "
+assert_not_contains "relayed session drops --resume and its id" "$(sed -n 2p "$LOG")" "abc"
+assert_not_contains "relayed session drops -c and -p" "$(sed -n 2p "$LOG" | tr ' ' '\n' | grep -xE -- '-c|-p')" "-"
+
 # a note whose handoff vanished stops the loop
 rm -f "$LOG" "$T/ran"
 out=$(FAKE_GONE="$T/gone.html" "$ROOT/bin/claude-relay" 2>&1); rc=$?

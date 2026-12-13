@@ -62,11 +62,17 @@ git -C "$B" checkout -q -- src/b.txt
 echo work > "$B/src/new.txt"; git -C "$B" add -A; git -C "$B" commit -qm work
 OUT=$("$LANE" rm beta --yes 2>&1)
 assert_contains "rm refuses an unmerged, unpushed branch" "$OUT" "not merged"
+echo dirty >> "$B/src/b.txt"
+assert_contains "rm --force still refuses a dirty worktree" "$("$LANE" rm beta --yes --force 2>&1)" "uncommitted"
+git -C "$B" checkout -q -- src/b.txt
 git -C "$SRC" merge -q --no-edit feat/beta
 OUT=$("$LANE" rm beta --yes 2>&1)
 assert_contains "rm works once merged" "$OUT" "removed"
 assert_contains "rm deletes the lane folder" "$(test -d "$DEV_OS_LANES/beta" || echo gone)" "gone"
 assert_contains "rm deletes the merged branch" "[$(git -C "$SRC" branch --list feat/beta)]" "[]"
+"$LANE" new eps "$SRC" >/dev/null 2>&1; E="$DEV_OS_LANES/eps/proj"
+echo sq > "$E/src/sq.txt"; git -C "$E" add -A; git -C "$E" commit -qm squashed
+assert_contains "rm --force removes a squash-merged lane" "$("$LANE" rm eps --force --yes 2>&1)" "removed"
 assert_contains "rm works on a clean lane with no commits" "$("$LANE" rm alpha --yes 2>&1)" "removed"
 
 echo "# kit rules"

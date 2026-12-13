@@ -4,7 +4,18 @@ STATE = os.environ.get("DEV_OS_STATE") or os.path.expanduser("~/.claude/state")
 REVIEWS = ("ponytail-review", "simplify", "code-review")
 WRAPPERS = {"env", "command", "builtin", "exec", "nohup", "sudo", "time", "nice", "timeout", "rtk"}
 SHELLS = {"bash", "sh", "zsh", "dash", "eval"}
+WRAPPER_VALUE_FLAGS = {"-u", "-g", "-a", "-s", "-k", "-C"}
 GH_VALUE_FLAGS = {"-R", "--repo", "--hostname"}
+
+
+HEREDOC = re.compile(r"(?<!<)<<-?\s*([\"']?)([A-Za-z_][^\s\"';&|<>()]*)\1")
+FEEDS_SHELL = re.compile(r"(^|[|;&(]\s*)(\S*/)?(bash|sh|zsh|dash)(\s|$)")
+
+
+def mask_quotes_and_arithmetic(line):
+    # Same length, so match positions still fit the line; a quoted heredoc word right after << is kept.
+    return re.sub(r"(<<-?\s*)?('[^']*'|\"[^\"]*\"|\$\(\(.*?\)\))",
+                  lambda m: m.group(0) if m.group(1) else " " * len(m.group(0)), line)
 
 
 def without_heredoc_bodies(text):
@@ -13,10 +24,12 @@ def without_heredoc_bodies(text):
         if delimiter:
             delimiter = None if line.strip() == delimiter else delimiter
             continue
-        # Not <<< (here-string) and not $((1<<2)): a heredoc word starts with a letter or _.
-        match = re.search(r"(?<!<)<<-?\s*([\"']?)([A-Za-z_]\w*)\1(?!<)", line)
+        masked = mask_quotes_and_arithmetic(line)
+        match = HEREDOC.search(masked)
         if match:
-            delimiter, line = match.group(2), line[:match.start()] + line[match.end():]
+            if not FEEDS_SHELL.search(masked):
+                delimiter = match.group(2)
+            line = line[:match.start()] + line[match.end():]
         kept.append(line)
     return "\n".join(kept)
 
@@ -46,12 +59,25 @@ def is_pr_create(words):
     return False
 
 
+def without_wrappers(words):
+    while words:
+        if os.path.basename(words[0]) == "command" and words[1:2] in (["-v"], ["-V"]):
+            return []
+        if re.match(r"\w+=", words[0]) or os.path.basename(words[0]) in WRAPPERS or re.fullmatch(r"\d+(\.\d+)?[smhd]?", words[0]):
+            words = words[1:]
+        elif words[0].startswith("-"):
+            takes_value = words[0] in WRAPPER_VALUE_FLAGS and len(words) > 1 and os.path.basename(words[1]) != "gh"
+            words = words[2:] if takes_value else words[1:]
+        else:
+            break
+    return words
+
+
 def opens_pr(text, depth=0):
     if depth > 3:
         return False
     for words in command_segments(text):
-        while words and (re.match(r"\w+=", words[0]) or os.path.basename(words[0]) in WRAPPERS or words[0].isdigit() or words[0].startswith("-")):
-            words = words[1:]
+        words = without_wrappers(words)
         if is_pr_create(words):
             return True
         if words and os.path.basename(words[0]) in SHELLS:
@@ -98,7 +124,7 @@ def main():
     if not opened:
         return 0
     cwd = event.get("cwd", ".")
-    cd = re.match(r"\s*cd\s+(\S+)\s*&&", command)
+    cd = re.match(r"\s*cd\s+(\S+)\s*(&&|;)", command)
     target = cd and os.path.join(cwd, os.path.expandvars(os.path.expanduser(cd.group(1).strip("\"'"))))
     if target and os.path.isdir(target):
         cwd = target

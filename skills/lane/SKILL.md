@@ -17,7 +17,7 @@ Command: `bin/lane` from the kit (run with no arguments for usage). Lanes live i
 2. Work from inside the worktree. Write the plan's `scope.txt` and activate its pointer there (the plan skill does this): that scope is the lane's **claim**.
 3. Never edit the frozen base. The guard blocks it.
 4. When the PR is open, keep the lane active until the PR merges or the user says "close and clear": review fixes touch the same files, so the claim must hold.
-5. `lane done <id>` frees the claim (the guard ignores done lanes). `lane rm <id>` deletes both worktrees and the branch. It refuses uncommitted changes (tracked or untracked) and a branch that is neither merged nor fully pushed.
+5. `lane done <id>` frees the claim (the guard ignores done lanes). `lane rm <id>` deletes both worktrees and the branch. It refuses uncommitted changes (tracked or untracked) and a branch that is neither merged nor fully pushed. After a squash merge (the PR shows merged, the remote branch is gone), use `lane rm <id> --force`; it still refuses uncommitted changes.
 6. `lane list` shows every lane, its status, branch and claim.
 
 ## Boss mode: several PRs from one session

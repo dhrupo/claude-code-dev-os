@@ -59,9 +59,19 @@ expect "a pipe after a heredoc marker is caught" "$(run $'cat <<EOF | gh '"$P"$'
 expect "a shift in arithmetic is not a heredoc" "$(run $'x=$((1<<2))\ngh '"$P")" 2
 expect "a here-string is not a heredoc" "$(run "cat <<< x; gh $P")" 2
 expect "wrapper flags are skipped (nice -n 5)" "$(run "nice -n 5 gh $P")" 2
+expect "a shift between names is not a heredoc" "$(run $'x=$((a<<b))\ngh '"$P")" 2
+expect "<< inside quotes is not a heredoc" "$(run $'echo "a<<y"\ngh '"$P")" 2
+expect "a dashed heredoc word ends its body" "$(run $'cat <<END-X\nbody\nEND-X\ngh '"$P")" 2
+expect "a heredoc fed to bash is caught" "$(run $'bash <<EOF\ngh '"$P"$'\nEOF')" 2
+expect "a heredoc piped to sh is caught" "$(run $'cat <<EOF | sh\ngh '"$P"$'\nEOF')" 2
+expect "sudo -u me wrapper" "$(run "sudo -u me gh $P")" 2
+expect "env -u FOO wrapper" "$(run "env -u FOO gh $P")" 2
+expect "timeout 5s wrapper" "$(run "timeout 5s gh $P")" 2
+expect "command -v is a lookup, not a PR" "$(run "command -v gh $P")" 0
 expect "backticks are caught" "$(run "\`gh $P\`")" 2
 reviews
 expect "cd ~/repo targets that repo" "$(CWD=$O HOME=$T run "cd ~/repo && gh $P")" 0
+expect "cd x; targets that repo" "$(CWD=$O run "cd $R; gh $P")" 0
 rm "$DEV_OS_STATE/skill-usage.jsonl"
 
 echo "# other repo or branch does not count"

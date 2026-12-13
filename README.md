@@ -75,8 +75,8 @@ hook stays quiet, so nothing runs twice. To move from the copied hooks to the pl
 | `agents/scout.md` | Read-only finder for one angle (spawn 2-4 at once) |
 | `agents/review-lens.md` | Read-only reviewer for one lens (Skeptic, Architect, Minimalist) or one finding's verifier |
 | `agents/builder.md` | Builds one slice inside one lane for the boss: red test first, then the fix, then a fixed report; never pushes |
-| `bin/relay-loop`, `bin/claude-relay` | Run `claude-relay` instead of `claude`; a handoff that ends with `relay-loop <note>` starts the next session by itself (plain `claude`, every permission prompt kept) |
-| `tests/` | 568 checks for every hook, the gate and the kit shape (`bash tests/run.sh`) |
+| `bin/relay-loop`, `bin/claude-relay` | Run `claude-relay` instead of `claude`; a handoff that ends with `relay-loop <note>` starts the next session by itself, with your launch flags minus `-c`, `--resume` and `-p` (pass no prompt to `claude-relay`) |
+| `tests/` | 583 checks for every hook, the gate and the kit shape (`bash tests/run.sh`) |
 
 Needs: `git`, `bash`, `python3`, `jq`.
 
@@ -224,7 +224,7 @@ cp -n "$KIT"/hooks/{pr-review-gate,lane-guard}.{sh,py} ~/.claude/hooks/; chmod +
 for s in build-check plan plan-check pre-merge-review post-pr-review reflect step-back meditate; do cp -R "$KIT/skills/$s/." ~/.claude/skills/$s/; done
 cp -Rn "$KIT/skills/wrapup" "$KIT/skills/lane" ~/.claude/skills/
 cp "$KIT/agents/review-lens.md" ~/.claude/agents/; cp -n "$KIT/agents/builder.md" ~/.claude/agents/
-cp -n "$KIT"/bin/{lane,relay-loop,claude-relay} ~/.claude/bin/
+mkdir -p ~/.claude/bin; cp -n "$KIT"/bin/{lane,relay-loop,claude-relay} ~/.claude/bin/
 rm -rf ~/.claude/skills/explain-this
 ```
 
