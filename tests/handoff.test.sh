@@ -18,6 +18,7 @@ assert_contains "status line saves it" "$(cat "$DEV_OS_STATE/ctx-s1.txt")" "83"
 
 echo "# 80%+: ask once"
 OUT=$(stop); assert_contains "asks to hand off" "$OUT" "fresh session"
+assert_contains "handoff ends with relay-loop under claude-relay" "$OUT" "bin/relay-loop <note>"
 assert_contains "only once" "[$(stop)]" "[]"
 
 echo "# a second plan in the same session: ask once"
