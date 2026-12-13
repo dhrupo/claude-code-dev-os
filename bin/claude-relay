@@ -23,20 +23,7 @@ done
 rm -f "$NOTE"
 DEV_OS_RELAY_LOOP=1 claude "$@"; code=$?
 while [ -f "$NOTE" ]; do
-  handoff=$(sed -n 1p "$NOTE"); folder=$(sed -n 2p "$NOTE"); next_args=(); resume_id_next=""
-for arg in "$@"; do
-  if [ -n "$resume_id_next" ]; then
-    resume_id_next=""
-    case $arg in -*) ;; *) continue ;; esac
-  fi
-  case $arg in
-    -c|--continue|-p|--print|--resume=*) ;;
-    -r|--resume) resume_id_next=1 ;;
-    *) next_args+=("$arg") ;;
-  esac
-done
-
-rm -f "$NOTE"
+  handoff=$(sed -n 1p "$NOTE"); folder=$(sed -n 2p "$NOTE"); rm -f "$NOTE"
   prompt="Read $handoff and do its Next list."
   [ -f "$handoff" ] || { echo "relay: handoff file not found: $handoff; stopping."; exit 1; }
   [ -z "$folder" ] || [ -d "$folder" ] || { echo "relay: folder not found: $folder"; exit 1; }
@@ -45,7 +32,8 @@ rm -f "$NOTE"
   sleep "$WAIT"
   trap - INT
   if [ "$interrupted" = 1 ]; then
-    printf 'relay: stopped. Start it by hand: %sclaude %q\n' "${folder:+$(printf 'cd %q && ' "$folder")}" "$prompt"
+    flags=""; [ ${#next_args[@]} -eq 0 ] || flags=$(printf '%q ' "${next_args[@]}")
+    printf 'relay: stopped. Start it by hand: %sclaude %s%q\n' "${folder:+$(printf 'cd %q && ' "$folder")}" "$flags" "$prompt"
     exit 130
   fi
   [ -z "$folder" ] || cd "$folder" || { echo "relay: cannot enter folder: $folder"; exit 1; }

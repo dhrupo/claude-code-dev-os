@@ -83,12 +83,16 @@ out=$(FAKE_GONE="$T/gone.html" "$ROOT/bin/claude-relay" 2>&1); rc=$?
 
 QDIR="$T/it's; touch $T/pwned #"; mkdir -p "$QDIR"; echo "<p>q</p>" > "$QDIR/handoff.html"
 printf '%s\n%s\n' "$QDIR/handoff.html" "$QDIR" > "$NOTE"
-STOPPED=$(set -m; DEV_OS_RELAY_WAIT=3 bash -c '. "$1"' _ <(sed '/^rm -f "\$NOTE"$/d; /^DEV_OS_RELAY_LOOP=1 claude "\$@"; code=\$?$/d' "$ROOT/bin/claude-relay") > "$T/stopped.out" 2>&1 & sleep 1; kill -INT %1; wait %1; cat "$T/stopped.out")
+STOPPED=$(set -m; DEV_OS_RELAY_WAIT=3 bash -c 'relay=$1; shift; . "$relay"' _ <(sed '/^rm -f "\$NOTE"$/d; /^DEV_OS_RELAY_LOOP=1 claude "\$@"; code=\$?$/d' "$ROOT/bin/claude-relay") --model opus -c > "$T/stopped.out" 2>&1 & sleep 1; kill -INT %1; wait %1; cat "$T/stopped.out")
 BYHAND=${STOPPED#*Start it by hand: }
 (cd "$T" && PATH="$T/fakebin:$PATH" bash -c "$BYHAND") >/dev/null 2>&1
 assert_contains "stopped: the by-hand command is offered" "$STOPPED" "Start it by hand: "
+assert_contains "stopped: the by-hand command keeps the launch flags" "$STOPPED" "claude --model opus "
 assert_contains "stopped: a quote in the folder runs nothing extra" "[$(test -e "$T/pwned" && echo ran)]" "[]"
 assert_contains "stopped: the by-hand command enters the folder" "$(tail -1 "$LOG")" "$QDIR|"
+assert_contains "stopped: the by-hand session gets the launch flags" "$(tail -1 "$LOG")" "|--model opus Read "
+assert_not_contains "stopped: the by-hand command drops -c" "$BYHAND" " -c "
+[ "$(grep -c 'next_args=()' "$ROOT/bin/claude-relay")" = 1 ] && ok "claude-relay parses the launch args once" || bad "claude-relay parses the launch args once"
 
 flag="--dangerously-skip-""permissions"
 hits=$(cd "$ROOT" && git grep -n -- "$flag" 2>/dev/null || true)
