@@ -8,6 +8,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 R=$T/repo; O=$T/other
 for d in "$R" "$O"; do mkdir "$d" && git -C "$d" init -q -b feat/x && git -C "$d" -c user.name=t -c user.email=t@t commit -q --allow-empty -m a; done
 export DEV_OS_STATE=$T/state
+export CLAUDE_CONFIG_DIR=$T/cfg; mkdir -p "$T/cfg/skills/ponytail-review"; echo x > "$T/cfg/skills/ponytail-review/SKILL.md"
 
 skill() { printf '{"tool_name":"Skill","session_id":"S","cwd":"%s","tool_input":{"skill":"%s"}}' "${2:-$R}" "$1" | "$H/skill-log.sh"; }
 send()  { printf '{"hook_event_name":"%s","tool_name":"Bash","session_id":"S","cwd":"%s","tool_input":{"command":%s},"tool_response":"%s"}' "$1" "$R" "$(jq -Rn --arg c "$2" '$c')" "${3-}" | "$H/pr-review-gate.sh" 2>"$T/err"; echo $?; }
@@ -33,8 +34,17 @@ assert_contains "names simplify" "$(cat "$T/err")" "/simplify"
 rm "$DEV_OS_STATE/skill-usage.jsonl"; skill ponytail-review; skill simplify
 expect "blocks without code-review" "$(gate)" 2
 assert_contains "names code-review" "$(cat "$T/err")" "/code-review"
+assert_not_contains "code-review is named without an effort level" "$(cat "$T/err")" "medium"
 skill code-review
 expect "passes with all three" "$(gate)" 0
+
+echo "# ponytail-review is required only when it is installed"
+rm "$DEV_OS_STATE/skill-usage.jsonl"; skill simplify; skill code-review
+expect "no ponytail-review skill: simplify + code-review pass" "$(CLAUDE_CONFIG_DIR=$T/bare gate)" 0
+mkdir -p "$T/plug/plugins/cache/m/ponytail/1.0/skills/ponytail-review"; echo x > "$T/plug/plugins/cache/m/ponytail/1.0/skills/ponytail-review/SKILL.md"
+expect "ponytail-review from a plugin is still required" "$(CLAUDE_CONFIG_DIR=$T/plug gate)" 2
+skill ponytail:ponytail-review
+expect "a plugin-named ponytail-review counts" "$(CLAUDE_CONFIG_DIR=$T/plug gate)" 0
 
 echo "# wrappers are still caught"
 rm "$DEV_OS_STATE/skill-usage.jsonl"

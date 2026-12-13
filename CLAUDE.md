@@ -102,7 +102,7 @@ Installed as the `dev-os` plugin? The same skills and agents are named `dev-os:<
 - `permissions.ask`: `git push` (also `git -C <dir> push`) and `gh pr create` always prompt.
 - Git `pre-commit` test gate (`bin/gate-install`, per repo): no commit while the tests fail.
 - PostToolUse `scope-guard.sh`: warns on edits outside the active plan's `scope.txt`.
-- PreToolUse(Bash) `pr-review-gate.sh`: blocks `gh pr create` until `ponytail-review`, `/simplify` and `/code-review` ran for this change.
+- PreToolUse(Bash) `pr-review-gate.sh`: blocks `gh pr create` until `ponytail-review` (if installed), `/simplify` and `/code-review` ran for this change.
 - PreToolUse `lane-guard.sh`: blocks an edit to a file another active lane claims.
 - Stop `stop-check.sh`: sends the agent back once for unplanned files, source with no test, a weakened test,
   or a report whose `Status:` line is missing or says COMPLETE beside a NOT_RUN check.

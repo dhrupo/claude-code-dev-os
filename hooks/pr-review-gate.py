@@ -1,4 +1,4 @@
-import json, os, re, shlex, subprocess, sys, time
+import glob, json, os, re, shlex, subprocess, sys, time
 
 STATE = os.environ.get("DEV_OS_STATE") or os.path.expanduser("~/.claude/state")
 REVIEWS = ("ponytail-review", "simplify", "code-review")
@@ -78,6 +78,13 @@ def log_rows(name):
         return
 
 
+# The rulebook runs ponytail-review only "if installed", so the gate must not demand a skill the user lacks.
+def ponytail_review_installed(repo):
+    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    patterns = [os.path.join(config, "skills"), os.path.join(config, "plugins", "cache", "*", "*", "*", "skills"),
+                os.path.join(repo, ".claude", "skills")]
+    return any(glob.glob(os.path.join(p, "ponytail-review", "SKILL.md")) for p in patterns)
+
 def main():
     event = json.load(sys.stdin)
     command = (event.get("tool_input") or {}).get("command", "")
@@ -106,8 +113,9 @@ def main():
         return 0
     here = lambda row: row.get("repo") == repo and row.get("branch") == branch
     last_pr = max((r.get("time", 0) for r in log_rows("pr-opened.jsonl") if here(r)), default=0)
-    seen = {re.sub(r"^dev-os:", "", r.get("skill", "")) for r in log_rows("skill-usage.jsonl") if here(r) and r.get("time", 0) > last_pr}
-    missing = ["/" + s + (" medium" if s == "code-review" else "") for s in REVIEWS if s not in seen]
+    seen = {re.sub(r"^[^:]+:", "", r.get("skill", "")) for r in log_rows("skill-usage.jsonl") if here(r) and r.get("time", 0) > last_pr}
+    required = [s for s in REVIEWS if s != "ponytail-review" or ponytail_review_installed(repo)]
+    missing = ["/" + s for s in required if s not in seen]
     if missing:
         sys.stderr.write("PR gate: this branch has no " + " + ".join(missing)
                          + " yet. Run each once on the whole branch diff, fix the valid findings, re-run the tests, then open the PR.\n")

@@ -59,7 +59,7 @@ hook stays quiet, so nothing runs twice. To move from the copied hooks to the pl
 | `hooks/reminder.sh` | `UserPromptSubmit`: one-paragraph rule reminder; logs prompts that look like a correction |
 | `hooks/scope-guard.sh` (+ `hooks/scope-guard.py`) | `PostToolUse`: warns (never blocks) when an edit lands outside the plan's `scope.txt` |
 | `hooks/stop-check.sh` (+ `hooks/stop-check.py`) | `Stop`: sends the agent back once for out-of-scope files, source with no test, a weakened test, or a final report whose `Status:` line is missing or says COMPLETE beside a NOT_RUN check |
-| `hooks/pr-review-gate.sh` (+ `hooks/pr-review-gate.py`) | `PreToolUse(Bash)`: blocks `gh pr create` until `ponytail-review`, `/simplify` and `/code-review` ran on this repo and branch |
+| `hooks/pr-review-gate.sh` (+ `hooks/pr-review-gate.py`) | `PreToolUse(Bash)`: blocks `gh pr create` until `ponytail-review` (if installed), `/simplify` and `/code-review` ran on this repo and branch |
 | `hooks/lane-guard.sh` (+ `hooks/lane-guard.py`) | `PreToolUse` (Edit, Write): blocks an edit to a file another active lane claims, or inside a lane's frozen base |
 | `hooks/learn.sh` (+ `hooks/learn.py`) | `Stop`: a logged mistake blocks once until the `reflect` skill runs |
 | `hooks/ctx-handoff.sh` | `Stop`: offers a fresh session at ~80% context, or when a second plan starts |
