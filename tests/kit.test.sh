@@ -118,7 +118,7 @@ assert_contains "step 3 is the one stop for repro, plan and check" "$(relay_step
 assert_contains "step 3 asks Build it?" "$(relay_step 3 2)" '"Build it?"'
 assert_contains "step 5 is the one covering run" "$(relay_step 5 2)" "the one covering run"
 assert_contains "step 7 sizes light or full in pre-merge-review" "$(relay_step 7)" "light or full by diff size"
-assert_contains "step 10 is gated by the three step 6 reviews" "$(relay_step 10 2)" "\`pr-review-gate.sh\` blocks \`gh pr create\` until step 6's three reviews ran"
+assert_contains "step 10 is gated by the three step 6 reviews" "$(relay_step 10 2)" "\`pr-review-gate.sh\` blocks \`gh pr create\` (or \`gh pr new\`) until step 6's three reviews ran"
 assert_contains "left to Claude writes Claude decides lines" "$(grep '^- LEFT TO CLAUDE' CLAUDE.md)" '"Claude decides: <point>"'
 assert_contains "a bare done? is a status question" "$(cat CLAUDE.md)" 'A bare "done" or "done?" while relay steps remain is a status question'
 assert_contains "checks read PASS / FAIL / NOT_RUN / BLOCKED / N/A" "$(cat CLAUDE.md)" "Each check reads PASS / FAIL / NOT_RUN / BLOCKED / N/A."

@@ -88,6 +88,11 @@ rm -f "$NOTE"; sleep 30 & FAKE=$!
 (cd "$T/work" && DEV_OS_RELAY_LOOP=1 CLAUDE_PID=$FAKE "$ROOT/bin/relay-loop" "$T/work/start.html" >/dev/null 2>&1)
 assert_contains "note folder is the start command's folder" "$(sed -n 2p "$NOTE" 2>/dev/null)" "$(cd "$T/good" && pwd -P)"
 kill $FAKE 2>/dev/null; wait $FAKE 2>/dev/null
+printf '<pre><code>cd %s &amp;&amp; DEV_OS_X=1 claude-relay</code></pre>\n' "$T/good" > "$T/work/start-env.html"
+rm -f "$NOTE"; sleep 30 & FAKE=$!
+(cd "$T/work" && DEV_OS_RELAY_LOOP=1 CLAUDE_PID=$FAKE "$ROOT/bin/relay-loop" "$T/work/start-env.html" >/dev/null 2>&1)
+assert_contains "note folder survives an env prefix before claude" "$(sed -n 2p "$NOTE" 2>/dev/null)" "$(cd "$T/good" && pwd -P)"
+kill $FAKE 2>/dev/null; wait $FAKE 2>/dev/null
 
 # a note whose handoff vanished stops the loop
 rm -f "$LOG" "$T/ran"

@@ -13,7 +13,7 @@ fall_back() { echo "relay-loop: $1; nothing ended. Give the start command by han
 # Prefer the folder the handoff's start command ("cd <dir> && ... claude...") names; the shell may have drifted.
 pick_next_folder() {
   local dir
-  dir=$(sed -nE 's/.*cd ([^ <&]+) (&amp;&amp;|&&) (.*(&amp;&amp;|&&) )?claude.*/\1/p' "$HANDOFF" | tail -1)
+  dir=$(sed -nE 's/.*cd ([^ <&]+) (&amp;&amp;|&&) ([^<]*[ /])?claude.*/\1/p' "$HANDOFF" | tail -1)
   if [ -d "$dir" ]; then
     git -C "$dir" rev-parse --show-toplevel 2>/dev/null || (cd "$dir" && pwd -P)
     return 0

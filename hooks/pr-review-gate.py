@@ -125,7 +125,7 @@ def main():
     try:
         opened = opens_pr(command)
     except ValueError:
-        opened = bool(re.search(r"gh\s.*pr\s+(" + "|".join(PR_VERBS) + ")", command))
+        opened = bool(re.search(r"gh\s.*pr\s+(" + "|".join(PR_VERBS) + r")\b", command))
     if not opened:
         return 0
     cwd = event.get("cwd", ".")

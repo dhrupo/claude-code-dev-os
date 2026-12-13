@@ -76,7 +76,7 @@ hook stays quiet, so nothing runs twice. To move from the copied hooks to the pl
 | `agents/review-lens.md` | Read-only reviewer for one lens (Skeptic, Architect, Minimalist) or one finding's verifier |
 | `agents/builder.md` | Builds one slice inside one lane for the boss: red test first, then the fix, then a fixed report; never pushes |
 | `bin/relay-loop`, `bin/claude-relay` | Run `claude-relay` instead of `claude`; a handoff that ends with `relay-loop <note>` starts the next session by itself, with your launch flags minus `-c`, `--resume`, `--session-id`, `--from-pr` and `-p` (pass no prompt to `claude-relay`) |
-| `tests/` | 608 checks for every hook, the gate and the kit shape (`bash tests/run.sh`) |
+| `tests/` | 612 checks for every hook, the gate and the kit shape (`bash tests/run.sh`) |
 
 Needs: `git`, `bash`, `python3`, `jq`.
 

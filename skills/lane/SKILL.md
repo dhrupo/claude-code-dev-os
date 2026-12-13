@@ -49,7 +49,7 @@ Two tasks whose scopes overlap share one lane, or run one after the other.
 2. Then the same brief with `model: "opus"` and `effort: "high"`.
 3. Then stop. Tell the user what each try did and the last failing lines. No 4th try.
 
-**The boss never edits lane files**, review fixes included. Send every fix to a builder. Keep the boss's own working folder outside the lanes; every lane command and review brief names the lane path. Before each step 6 review and before opening a lane's PR, the boss runs `cd <lane path>` in Bash: the PR gate counts reviews by the repo and branch of the session folder.
+**The boss never edits lane files**, review fixes included. Send every fix to a builder. Keep the boss's own working folder outside the lanes; every lane command and review brief names the lane path. Before each step 6 review and before opening a lane's PR, the boss runs `cd <lane path>` in Bash: the PR gate counts reviews by the repo and branch of the session folder. A `cd` outside the session's working folders does not last, so first run `/add-dir <lanes root>` (`~/.dev-os/lanes` by default).
 
 ## Rules the guard enforces (`hooks/lane-guard.sh`)
 - An edit to a file another active lane claims is **blocked**, from any lane or from the main checkout. Stop and hand it over, or wait for `lane done`.

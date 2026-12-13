@@ -80,7 +80,6 @@ cmd_done() {
 # Safe to delete: nothing the base or the remote lacks, or already merged into the base branch.
 is_branch_safe_to_remove() {
   local src=$1 wt=$2 base_ref=$3 branch=$4 tip
-  [ "$(git -C "$wt" symbolic-ref -q --short HEAD)" = "$branch" ] || return 1
   tip=$(git -C "$wt" rev-parse -q --verify HEAD) || return 1
   git -C "$src" merge-base --is-ancestor "$tip" "$base_ref" 2>/dev/null && return 0
   git -C "$src" merge-base --is-ancestor "$tip" HEAD 2>/dev/null && return 0
@@ -96,6 +95,8 @@ cmd_rm() {
   done
   src=$(jq -r .src "$j"); wt=$(jq -r .branch_path "$j"); branch=$(jq -r .branch "$j")
   [ -z "$(git -C "$wt" status --porcelain 2>/dev/null)" ] || die "$EXIT_DIRTY_WORKTREE" "refusing: $wt has uncommitted changes"
+  [ -n "$force" ] || [ "$(git -C "$wt" symbolic-ref -q --short HEAD)" = "$branch" ] \
+    || die "$EXIT_UNMERGED_BRANCH" "refusing: $wt is not on $branch; check out $branch first"
   # --force: a squash merge leaves the tip outside the base's history, so the merged check cannot see it.
   [ -n "$force" ] || is_branch_safe_to_remove "$src" "$wt" "$(jq -r .base_ref "$j")" "$branch" \
     || die "$EXIT_UNMERGED_BRANCH" "refusing: $branch is not merged or fully pushed (squash-merged? use --force)"

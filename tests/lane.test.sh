@@ -72,7 +72,10 @@ assert_contains "rm deletes the lane folder" "$(test -d "$DEV_OS_LANES/beta" || 
 assert_contains "rm deletes the merged branch" "[$(git -C "$SRC" branch --list feat/beta)]" "[]"
 "$LANE" new zeta "$SRC" >/dev/null 2>&1; Z="$DEV_OS_LANES/zeta/proj"
 echo z > "$Z/src/z.txt"; git -C "$Z" add -A; git -C "$Z" commit -qm unpushed; git -C "$Z" checkout -q --detach "$START"
-assert_contains "rm refuses when the worktree left its branch" "$("$LANE" rm zeta --yes 2>&1)" "refusing"
+OUT=$("$LANE" rm zeta --yes 2>&1)
+assert_contains "rm refuses when the worktree left its branch" "$OUT" "refusing"
+assert_contains "a detached worktree is told to check out its branch" "$OUT" "check out lane/zeta"
+assert_not_contains "a detached worktree is not told to use --force" "$OUT" "--force"
 assert_contains "the unpushed lane commit survives" "$(git -C "$SRC" log -1 --format=%s lane/zeta 2>&1)" "unpushed"
 git -C "$Z" checkout -q lane/zeta; "$LANE" rm zeta --force --yes >/dev/null 2>&1
 "$LANE" new eps "$SRC" >/dev/null 2>&1; E="$DEV_OS_LANES/eps/proj"

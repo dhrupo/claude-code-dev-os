@@ -25,6 +25,7 @@ assert_contains "log line holds the branch" "$(tail -1 "$DEV_OS_STATE/skill-usag
 
 echo "# each missing review blocks"
 expect "blocks when nothing ran" "$(gate)" 2
+expect "an unparsable command with a pr news word is not blocked" "$(run "gh pr list --search 'pr news")" 0
 skill simplify; skill code-review
 expect "blocks without ponytail-review" "$(gate)" 2
 assert_contains "names ponytail-review" "$(cat "$T/err")" "ponytail-review"

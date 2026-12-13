@@ -55,7 +55,7 @@ Also classify: bug | feature | refactor | question.
 9. Step back — cite the build-check covering run. Rerun only the tests that cover files changed after that run.
    Never the whole suite. `Not proven:` names the commit of the last covering run.
    Then `step-back`: read the whole diff cold, then `wrapup` (🔴 only), then `reflect`.
-10. PR — on the user's "ship" at 5b. `pr-review-gate.sh` blocks `gh pr create` until step 6's three reviews ran
+10. PR — on the user's "ship" at 5b. `pr-review-gate.sh` blocks `gh pr create` (or `gh pr new`) until step 6's three reviews ran
     for this change. ASK before push, ASK again before opening the PR. Never commit on main/master/develop.
 11. Wait — STOP until the user says the review is in.
 12. Handle review — verify every finding against the code before acting; challenge wrong ones with evidence.
@@ -99,10 +99,10 @@ Installed as the `dev-os` plugin? The same skills and agents are named `dev-os:<
     `lessons.md` holds only patterns found in review or after release.
 
 ## 6. Enforced (everything else is a request)
-- `permissions.ask`: `git push` (also `git -C <dir> push`) and `gh pr create` always prompt.
+- `permissions.ask`: `git push` (also `git -C <dir> push`), `gh pr create` and `gh pr new` always prompt.
 - Git `pre-commit` test gate (`bin/gate-install`, per repo): no commit while the tests fail.
 - PostToolUse `scope-guard.sh`: warns on edits outside the active plan's `scope.txt`.
-- PreToolUse(Bash) `pr-review-gate.sh`: blocks `gh pr create` until `ponytail-review` (if installed), `/simplify` and `/code-review` ran for this change.
+- PreToolUse(Bash) `pr-review-gate.sh`: blocks `gh pr create` and `gh pr new` until `ponytail-review` (if installed), `/simplify` and `/code-review` ran for this change.
 - PreToolUse `lane-guard.sh`: blocks an edit to a file another active lane claims.
 - Stop `stop-check.sh`: sends the agent back once for unplanned files, source with no test, a weakened test,
   or a report whose `Status:` line is missing or says COMPLETE beside a NOT_RUN check.
