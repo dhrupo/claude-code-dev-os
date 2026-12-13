@@ -10,4 +10,4 @@
 - <behaviour that must stay the same; how the diff avoids it>
 
 ## How we'll know it works
-- <failing test(s) to write first; E2E for browser-visible changes>
+- AC1: <criterion> → <its failing test or evidence file; E2E for browser-visible changes>
