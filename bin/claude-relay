@@ -18,7 +18,7 @@ while [ -f "$NOTE" ]; do
   sleep "$WAIT"
   trap - INT
   if [ "$interrupted" = 1 ]; then
-    echo "relay: stopped. Start it by hand: ${folder:+cd '$folder' && }claude '$prompt'"
+    printf 'relay: stopped. Start it by hand: %sclaude %q\n' "${folder:+$(printf 'cd %q && ' "$folder")}" "$prompt"
     exit 130
   fi
   [ -z "$folder" ] || cd "$folder" || { echo "relay: cannot enter folder: $folder"; exit 1; }

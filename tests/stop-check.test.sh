@@ -88,6 +88,11 @@ assert_not_contains "the check-word legend is fine" "$(reply $'Each check reads 
 assert_not_contains "BLOCKED beside NOT_RUN is honest" "$(reply $'E2E: NOT_RUN\nStatus: BLOCKED\nNot proven: E2E')" "NOT_RUN"
 assert_contains "a report without a Status line is sent back" "$(reply $'Done.\nNot proven: load test')" "Status:"
 assert_not_contains "a report with a Status line passes" "$(reply $'Done.\nStatus: COMPLETE\nNot proven: load test')" "Status:"
+assert_contains "a numbered or quoted Status line counts" "$(reply $'> 3. Status: COMPLETE\nE2E: NOT_RUN')" "Status: COMPLETE while a check is NOT_RUN"
+LONG=$(printf -- '-%.0s' $(seq 60))x
+SECONDS=0; OUT=$(reply "$LONG"$'\nE2E: NOT_RUN\nStatus: COMPLETE')
+assert_contains "a long dash line parses fast and still blocks (took ${SECONDS}s)" "$([ "$SECONDS" -lt 3 ] && echo fast) $OUT" "fast"
+assert_contains "a long dash line still blocks" "$OUT" '"decision": "block"'
 assert_contains "a plain answer is silent" "[$(reply 'The bug is in Export.php line 4.')]" "[]"
 assert_contains "stop_hook_active stays silent" "[$(reply $'E2E: NOT_RUN\nStatus: COMPLETE' true)]" "[]"
 echo b > "$REPO/README.md"

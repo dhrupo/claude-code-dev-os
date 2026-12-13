@@ -31,7 +31,7 @@ def last_reply():
 
 def reply_problem():
     reply = last_reply()
-    status = re.findall(r"^[\s>]*(?:(?:[#+>-]+|\d+[.)])\s*)*Status:(.*)$", reply, re.M)
+    status = re.findall(r"^[\s>#+-]*(?:\d+[.)]\s*)?Status:(.*)$", reply, re.M)
     if "Not proven:" in reply and not status:
         return "STOP CHECK: FINAL REPORT has no Status: line. End it with Status: COMPLETE, BLOCKED, FAILED or NEEDS_HUMAN_REVIEW, then Not proven:."
     # A tally of 0 or the legend of check words names NOT_RUN without a check that was not run.
