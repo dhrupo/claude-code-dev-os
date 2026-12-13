@@ -1,0 +1,62 @@
+#!/bin/bash
+# PR review gate: gh pr create needs ponytail-review, simplify and code-review run for this repo + branch.
+cd "$(dirname "$0")" || exit 2
+. ./lib.sh
+H=$(cd ../hooks && pwd)
+P='pr cr''eate'
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+R=$T/repo; O=$T/other
+for d in "$R" "$O"; do mkdir "$d" && git -C "$d" init -q -b feat/x && git -C "$d" -c user.name=t -c user.email=t@t commit -q --allow-empty -m a; done
+export DEV_OS_STATE=$T/state
+
+skill() { printf '{"tool_name":"Skill","session_id":"S","cwd":"%s","tool_input":{"skill":"%s"}}' "${2:-$R}" "$1" | "$H/skill-log.sh"; }
+send()  { printf '{"hook_event_name":"%s","tool_name":"Bash","session_id":"S","cwd":"%s","tool_input":{"command":%s},"tool_response":"%s"}' "$1" "$R" "$(jq -Rn --arg c "$2" '$c')" "${3-}" | "$H/pr-review-gate.sh" 2>"$T/err"; echo $?; }
+run()   { send PreToolUse "$1"; }
+gate()  { run "gh $P --base main"; }
+opened() { send PostToolUse "gh $P" "https://github.com/a/b/pull/7" >/dev/null; }
+expect() { [ "$2" = "$3" ] && ok "$1" || bad "$1 (exit $2, want $3)"; }
+reviews() { skill ponytail-review "$@"; skill simplify "$@"; skill code-review "$@"; }
+
+echo "# skill-log records repo and branch"
+skill tdd
+assert_contains "log line holds the repo top-level" "$(tail -1 "$DEV_OS_STATE/skill-usage.jsonl")" "\"repo\":\"$(git -C "$R" rev-parse --show-toplevel)\""
+assert_contains "log line holds the branch" "$(tail -1 "$DEV_OS_STATE/skill-usage.jsonl")" '"branch":"feat/x"'
+
+echo "# each missing review blocks"
+expect "blocks when nothing ran" "$(gate)" 2
+skill simplify; skill code-review
+expect "blocks without ponytail-review" "$(gate)" 2
+assert_contains "names ponytail-review" "$(cat "$T/err")" "ponytail-review"
+skill ponytail-review; rm "$DEV_OS_STATE/skill-usage.jsonl"; skill ponytail-review; skill code-review
+expect "blocks without simplify" "$(gate)" 2
+assert_contains "names simplify" "$(cat "$T/err")" "/simplify"
+rm "$DEV_OS_STATE/skill-usage.jsonl"; skill ponytail-review; skill simplify
+expect "blocks without code-review" "$(gate)" 2
+assert_contains "names code-review" "$(cat "$T/err")" "/code-review"
+skill code-review
+expect "passes with all three" "$(gate)" 0
+
+echo "# wrappers are still caught"
+rm "$DEV_OS_STATE/skill-usage.jsonl"
+expect "env FOO=1 wrapper" "$(run "env FOO=1 gh $P")" 2
+expect "bash -c wrapper" "$(run "bash -c \"gh $P\"")" 2
+expect "cd x && wrapper" "$(run "cd x && gh $P")" 2
+expect "gh pr view is not blocked" "$(run "gh pr view 7")" 0
+expect "git push is not blocked" "$(run "git push origin feat/x")" 0
+expect "the words in a body are not a PR" "$(run "echo gh $P")" 0
+
+echo "# other repo or branch does not count"
+reviews "$O"
+expect "reviews logged for another repo" "$(gate)" 2
+git -C "$R" switch -q -c feat/y; reviews; git -C "$R" switch -q feat/x
+expect "reviews logged for another branch" "$(gate)" 2
+
+echo "# a new PR restarts the window"
+reviews
+expect "reviewed branch passes" "$(gate)" 0
+opened
+expect "next PR needs its own round" "$(gate)" 2
+reviews
+expect "next PR passes once reviewed" "$(gate)" 0
+
+summary
