@@ -15,6 +15,9 @@ Read-only on code. Never push to the author's branch, never edit their files.
    - Reuse: new code where a helper already exists (`file:line`).
    - Siblings: the same bug left elsewhere.
    - Minimal change: what can be deleted, bundled refactors hiding the real change.
+   - Compat and release hygiene: the runtime floor comes from the project's manifest, readme and CI config
+     (a mismatch between them is a finding); version skew both ways (new library with a released add-on, old with new); a
+     changelog line under an already-released version; merge conflicts; a branch far behind its base.
 3. **Verify.** One verifier per finding, starting from "false positive". Re-check every High yourself in the code.
 4. **Prove by running.** Each finding runs on the base branch and on the PR branch (test, script or browser) in a
    temp checkout. Not reproduced → cut it. Can't run it → label it "from the code, not run".
