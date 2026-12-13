@@ -70,6 +70,11 @@ OUT=$("$LANE" rm beta --yes 2>&1)
 assert_contains "rm works once merged" "$OUT" "removed"
 assert_contains "rm deletes the lane folder" "$(test -d "$DEV_OS_LANES/beta" || echo gone)" "gone"
 assert_contains "rm deletes the merged branch" "[$(git -C "$SRC" branch --list feat/beta)]" "[]"
+"$LANE" new zeta "$SRC" >/dev/null 2>&1; Z="$DEV_OS_LANES/zeta/proj"
+echo z > "$Z/src/z.txt"; git -C "$Z" add -A; git -C "$Z" commit -qm unpushed; git -C "$Z" checkout -q --detach "$START"
+assert_contains "rm refuses when the worktree left its branch" "$("$LANE" rm zeta --yes 2>&1)" "refusing"
+assert_contains "the unpushed lane commit survives" "$(git -C "$SRC" log -1 --format=%s lane/zeta 2>&1)" "unpushed"
+git -C "$Z" checkout -q lane/zeta; "$LANE" rm zeta --force --yes >/dev/null 2>&1
 "$LANE" new eps "$SRC" >/dev/null 2>&1; E="$DEV_OS_LANES/eps/proj"
 echo sq > "$E/src/sq.txt"; git -C "$E" add -A; git -C "$E" commit -qm squashed
 assert_contains "rm --force removes a squash-merged lane" "$("$LANE" rm eps --force --yes 2>&1)" "removed"

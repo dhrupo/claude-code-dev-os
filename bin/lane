@@ -80,6 +80,7 @@ cmd_done() {
 # Safe to delete: nothing the base or the remote lacks, or already merged into the base branch.
 is_branch_safe_to_remove() {
   local src=$1 wt=$2 base_ref=$3 branch=$4 tip
+  [ "$(git -C "$wt" symbolic-ref -q --short HEAD)" = "$branch" ] || return 1
   tip=$(git -C "$wt" rev-parse -q --verify HEAD) || return 1
   git -C "$src" merge-base --is-ancestor "$tip" "$base_ref" 2>/dev/null && return 0
   git -C "$src" merge-base --is-ancestor "$tip" HEAD 2>/dev/null && return 0

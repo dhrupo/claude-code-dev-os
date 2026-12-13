@@ -69,6 +69,22 @@ expect "env -u FOO wrapper" "$(run "env -u FOO gh $P")" 2
 expect "timeout 5s wrapper" "$(run "timeout 5s gh $P")" 2
 expect "command -v is a lookup, not a PR" "$(run "command -v gh $P")" 0
 expect "backticks are caught" "$(run "\`gh $P\`")" 2
+N='pr n''ew'
+expect "the pr new alias is caught" "$(run "gh $N --base main")" 2
+expect "the pr new alias behind a wrapper is caught" "$(run "env A=1 gh $N")" 2
+expect "if ...; then is caught" "$(run "if git push; then gh $P; fi")" 2
+expect "if as the command is caught" "$(run "if gh $P; then echo ok; fi")" 2
+expect "else is caught" "$(run "if false; then :; else gh $P; fi")" 2
+expect "elif is caught" "$(run "if false; then :; elif gh $P; then :; fi")" 2
+expect "do is caught" "$(run "for i in 1; do gh $P; done")" 2
+expect "while is caught" "$(run "while gh $P; do break; done")" 2
+expect "until is caught" "$(run "until gh $P; do :; done")" 2
+expect "! is caught" "$(run "! gh $P")" 2
+expect "{ is caught" "$(run "{ gh $P; }")" 2
+expect "time is caught" "$(run "time gh $P")" 2
+expect "coproc is caught" "$(run "coproc gh $P")" 2
+expect "a function body is caught" "$(run "function f { gh $P; }; f")" 2
+assert_contains "example settings ask before pr new" "$(jq -r '.permissions.ask[]' ../settings.example.json)" "Bash(gh $N:*)"
 reviews
 expect "cd ~/repo targets that repo" "$(CWD=$O HOME=$T run "cd ~/repo && gh $P")" 0
 expect "cd x; targets that repo" "$(CWD=$O run "cd $R; gh $P")" 0

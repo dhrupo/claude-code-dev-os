@@ -31,7 +31,7 @@ hook stays quiet, so nothing runs twice. To move from the copied hooks to the pl
 1. Rulebook: `for f in CLAUDE.md lessons.md; do [ -e ~/.claude/$f ] || curl -fsSL "$RAW/$f" -o ~/.claude/$f; done`
    (already have a `CLAUDE.md`? merge ours by hand; keep section 0, Precedence, at the top).
 2. Ask before push and PR: add to `permissions.ask` in `~/.claude/settings.json`:
-   `"Bash(git push:*)", "Bash(git -C * push *)", "Bash(gh pr create:*)"` (rules match the command text, so the
+   `"Bash(git push:*)", "Bash(git -C * push *)", "Bash(gh pr create:*)", "Bash(gh pr new:*)"` (rules match the command text, so the
    `git -C` form needs its own line). Until you do, the plugin reminds you once; it reminds again if the rule is removed.
 3. Status line (optional): `mkdir -p ~/.claude/hooks; [ -e ~/.claude/hooks/statusline.sh ] || curl -fsSL "$RAW/hooks/statusline.sh" -o ~/.claude/hooks/statusline.sh`,
    `chmod +x` it, and set `statusLine` as in `settings.example.json`. Without it, `ctx-handoff.sh` can't see the
@@ -75,8 +75,8 @@ hook stays quiet, so nothing runs twice. To move from the copied hooks to the pl
 | `agents/scout.md` | Read-only finder for one angle (spawn 2-4 at once) |
 | `agents/review-lens.md` | Read-only reviewer for one lens (Skeptic, Architect, Minimalist) or one finding's verifier |
 | `agents/builder.md` | Builds one slice inside one lane for the boss: red test first, then the fix, then a fixed report; never pushes |
-| `bin/relay-loop`, `bin/claude-relay` | Run `claude-relay` instead of `claude`; a handoff that ends with `relay-loop <note>` starts the next session by itself, with your launch flags minus `-c`, `--resume` and `-p` (pass no prompt to `claude-relay`) |
-| `tests/` | 587 checks for every hook, the gate and the kit shape (`bash tests/run.sh`) |
+| `bin/relay-loop`, `bin/claude-relay` | Run `claude-relay` instead of `claude`; a handoff that ends with `relay-loop <note>` starts the next session by itself, with your launch flags minus `-c`, `--resume`, `--session-id`, `--from-pr` and `-p` (pass no prompt to `claude-relay`) |
+| `tests/` | 608 checks for every hook, the gate and the kit shape (`bash tests/run.sh`) |
 
 Needs: `git`, `bash`, `python3`, `jq`.
 
@@ -229,6 +229,7 @@ rm -rf ~/.claude/skills/explain-this
 ```
 
 Then wire the two new hooks from `settings.example.json` (`PreToolUse` Bash and Edit/Write, `PostToolUse` Bash).
+Plugin install with hand-wired hooks from 2.x? Run the first `cp` line too: the old `skill-log.sh` logs no repo or branch, so the PR gate blocks every PR.
 Copied the skills into `~/.agents/skills` for Codex? Copy the same skills there and remove its `explain-this` too.
 
 Plugin or copy install, the rulebook is yours: diff `~/.claude/CLAUDE.md` against `$RAW/CLAUDE.md` (sections 1, 2, 3,
@@ -270,9 +271,9 @@ and 6 grew). Then do "Upgrading to 2.2.0" above.
 
 ## Known gaps
 
-- `permissions.ask` matches command text: the kit asks for `git push`, `git -C <dir> push` and `gh pr create`, but
+- `permissions.ask` matches command text: the kit asks for `git push`, `git -C <dir> push`, `gh pr create` and `gh pr new`, but
   other spellings (`git -c x=y push`, `env … git push`) slip past. The test gate and branch protection are the backstops.
-- `pr-review-gate.sh` catches `gh pr create` (also behind `env`, `bash -c`, `cd … &&`), not a PR opened with `gh api` or in the browser.
+- `pr-review-gate.sh` catches `gh pr create` and `gh pr new` (also behind `env`, `bash -c`, `cd … &&`, `if …; then`), not a PR opened with `gh api` or in the browser.
 - Skill pinning (`skills.lock`, overlays, a sync script) is described in the v1 post but not shipped here.
 
 ## Make it yours

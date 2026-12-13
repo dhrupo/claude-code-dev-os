@@ -1,7 +1,7 @@
 #!/bin/bash
 # claude-relay [claude flags]
 # Runs claude. While bin/relay-loop left a note for this terminal, starts the next session from that handoff.
-# Later sessions get the same args minus -c, -r/--resume <id> and -p, so pass no prompt here: it would repeat.
+# Later sessions get the same args minus -c, -r/--resume <id>, --session-id <id>, --from-pr <n> and -p, so pass no prompt here: it would repeat.
 STATE="${DEV_OS_STATE:-$HOME/.claude/state}"
 TTY="${DEV_OS_RELAY_TTY:-$(ps -o tty= -p $$ | tr -d ' ')}"
 NOTE="$STATE/relay-$TTY"
@@ -14,8 +14,8 @@ for arg in "$@"; do
     case $arg in -*) ;; *) continue ;; esac
   fi
   case $arg in
-    -c|--continue|-p|--print|--resume=*) ;;
-    -r|--resume) resume_id_next=1 ;;
+    -c|--continue|-p|--print|--resume=*|--session-id=*|--from-pr=*) ;;
+    -r|--resume|--session-id|--from-pr) resume_id_next=1 ;;
     *) next_args+=("$arg") ;;
   esac
 done

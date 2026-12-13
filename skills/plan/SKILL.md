@@ -24,7 +24,7 @@ do not overwrite it. Plan in a git worktree instead.
 ```bash
 echo ~/Documents/plans/<project>/<id>/scope.txt > "$(git rev-parse --absolute-git-dir)/dev-os-scope"
 ```
-Clear it when the PR is opened: `rm -f "$(git rev-parse --absolute-git-dir)/dev-os-scope"`.
+Clear it when the PR is opened: `rm -f "$(git rev-parse --absolute-git-dir)/dev-os-scope"`. In a lane worktree, keep it until the PR merges: it is the lane's claim, and `lane done` frees it.
 
 ## Diagram
 For 3 or more parts (a part is a file, layer, repo or hook; tests don't count) or a changed flow, add ONE Mermaid

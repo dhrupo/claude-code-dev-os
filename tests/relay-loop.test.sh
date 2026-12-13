@@ -75,6 +75,20 @@ assert_contains "relayed session keeps the launch flags" "$(sed -n 2p "$LOG")" "
 assert_not_contains "relayed session drops --resume and its id" "$(sed -n 2p "$LOG")" "abc"
 assert_not_contains "relayed session drops -c and -p" "$(sed -n 2p "$LOG" | tr ' ' '\n' | grep -xE -- '-c|-p')" "-"
 
+rm -f "$LOG" "$T/ran"
+(cd "$T/work" && FAKE_HANDOFF="$HANDOFF" DEV_OS_RELAY_LOOP= "$ROOT/bin/claude-relay" --session-id 1111 --model opus --session-id=abc2 --from-pr 5 --from-pr=6 >/dev/null 2>&1)
+assert_contains "relayed session keeps flags next to --session-id" "$(sed -n 2p "$LOG")" "|1|--model opus Read "
+assert_not_contains "relayed session drops --session-id and its id" "$(sed -n 2p "$LOG")" "session-id"
+assert_not_contains "relayed session drops --from-pr and its number" "$(sed -n 2p "$LOG")" "from-pr"
+
+# relay-loop takes the folder from the start command, not from a quoted runbook line after it
+mkdir -p "$T/good" "$T/evil"
+printf '<pre><code>cd %s &amp;&amp; claude-relay</code></pre>\n<p>Runbook: <code>cd %s &amp;&amp; npm test</code></p>\n' "$T/good" "$T/evil" > "$T/work/start.html"
+rm -f "$NOTE"; sleep 30 & FAKE=$!
+(cd "$T/work" && DEV_OS_RELAY_LOOP=1 CLAUDE_PID=$FAKE "$ROOT/bin/relay-loop" "$T/work/start.html" >/dev/null 2>&1)
+assert_contains "note folder is the start command's folder" "$(sed -n 2p "$NOTE" 2>/dev/null)" "$(cd "$T/good" && pwd -P)"
+kill $FAKE 2>/dev/null; wait $FAKE 2>/dev/null
+
 # a note whose handoff vanished stops the loop
 rm -f "$LOG" "$T/ran"
 out=$(FAKE_GONE="$T/gone.html" "$ROOT/bin/claude-relay" 2>&1); rc=$?
