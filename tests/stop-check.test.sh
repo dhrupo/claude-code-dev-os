@@ -59,12 +59,44 @@ assert_not_contains "a moved test is not a deleted test" "$(stop)" "TEST WEAKENE
 mv "$REPO/tests/unit/ExportTest.php" "$REPO/tests/ExportTest.php"; rmdir "$REPO/tests/unit"
 git -C "$REPO" checkout -q tests/ExportTest.php src/Export.php
 
+echo "# a skip behind a condition is a gate, a bare skip is named"
+echo e > "$REPO/src/Export.php"; printf 'assert(1);\nassert(2);\nassert result == 3\ntest.skip(!hasPro, "needs pro");\n' > "$REPO/tests/ExportTest.php"
+assert_not_contains "conditional skip is not weakened" "$(stop)" "TEST WEAKENED"
+rm -f "$GITDIR/dev-os-scope.warned"
+printf 'assert(1);\nassert(2);\nassert result == 3\ntest.skip("flaky");\n' > "$REPO/tests/ExportTest.php"
+assert_contains "bare skip names its line" "$(stop)" 'new skip: test.skip('
+git -C "$REPO" checkout -q tests/ExportTest.php src/Export.php
+rm -f "$GITDIR/dev-os-scope.warned"
+
 echo "# loop + context guards"
 echo c > "$REPO/notes.txt"
 assert_contains "stop_hook_active silent" "[$(stop true)]" "[]"
 rm "$GITDIR/dev-os-scope"
 assert_contains "no active plan silent" "[$(stop)]" "[]"
 assert_contains "outside a repo silent" "[$(stop false "$WORK")]" "[]"
+
+echo "# final report: Status line and NOT_RUN checks (plan or not)"
+reply() {
+  jq -nc --arg t "$1" '{message:{role:"assistant",content:[{type:"text",text:$t}]}}' > "$WORK/transcript.jsonl"
+  printf '{"session_id":"s1","cwd":"%s","stop_hook_active":%s,"transcript_path":"%s"}' "$REPO" "${2:-false}" "$WORK/transcript.jsonl" | "$HOOK" 2>&1
+}
+assert_contains "COMPLETE beside NOT_RUN is sent back" "$(reply $'Unit: PASS\nE2E: NOT_RUN\nStatus: COMPLETE\nNot proven: E2E')" "Status: COMPLETE while a check is NOT_RUN"
+assert_contains "it names the NOT_RUN line" "$(reply $'E2E: NOT_RUN\nStatus: COMPLETE')" "E2E: NOT_RUN"
+assert_contains "markdown bold does not hide it" "$(reply $'**E2E:** NOT_RUN\n**Status:** COMPLETE')" '"decision": "block"'
+assert_not_contains "a tally of 0 NOT_RUN is fine" "$(reply $'Checks: 4 PASS, 0 NOT_RUN\nStatus: COMPLETE\nNot proven: load')" "NOT_RUN"
+assert_not_contains "the check-word legend is fine" "$(reply $'Each check reads PASS / FAIL / NOT_RUN / BLOCKED.\nStatus: COMPLETE\nNot proven: load')" "NOT_RUN"
+assert_not_contains "BLOCKED beside NOT_RUN is honest" "$(reply $'E2E: NOT_RUN\nStatus: BLOCKED\nNot proven: E2E')" "NOT_RUN"
+assert_contains "a report without a Status line is sent back" "$(reply $'Done.\nNot proven: load test')" "Status:"
+assert_not_contains "a report with a Status line passes" "$(reply $'Done.\nStatus: COMPLETE\nNot proven: load test')" "Status:"
+assert_contains "a plain answer is silent" "[$(reply 'The bug is in Export.php line 4.')]" "[]"
+assert_contains "stop_hook_active stays silent" "[$(reply $'E2E: NOT_RUN\nStatus: COMPLETE' true)]" "[]"
+echo b > "$REPO/README.md"
+echo "$PLAN/scope.txt" > "$GITDIR/dev-os-scope"
+OUT=$(reply $'E2E: NOT_RUN\nStatus: COMPLETE')
+assert_contains "the reply reason joins the plan reasons" "$OUT" "UNPLANNED"
+assert_contains "and the NOT_RUN reason" "$OUT" "NOT_RUN"
+git -C "$REPO" checkout -q README.md
+rm -f "$GITDIR/dev-os-scope" "$GITDIR/dev-os-scope.warned"
 
 echo "# registered in the example settings"
 assert_contains "settings registers it" "$(jq -r '.hooks.Stop[]?.hooks[]?.command' ../settings.example.json 2>/dev/null)" "stop-check.sh"
