@@ -10,16 +10,21 @@ FIRST=$(printf '%s\n' "$PROMPT" | head -1)
 NOTIFICATION=""
 printf '%s' "$PROMPT" | grep -qE "<task-notification>|^\[SYSTEM NOTIFICATION" && NOTIFICATION=1
 STATE="${DEV_OS_STATE:-$HOME/.claude/state}"
-SID=$(printf '%s' "$INPUT" | jq -r '.session_id // empty' 2>/dev/null)
+# Prints this session's learn log path; fails without a session id. Called only when there is a row to write.
+learn_log() {
+  local sid
+  sid=$(printf '%s' "$INPUT" | jq -r '.session_id // empty' 2>/dev/null)
+  [ -n "$sid" ] && mkdir -p "$STATE" && printf '%s' "$STATE/learn-$sid.jsonl"
+}
 if [ -z "$NOTIFICATION" ] && printf '%s' "$FIRST" | grep -qiE "^(no|nope|wrong)([,.!]|$)|^nope |\bwhy (did|didn'?t) you\b|\bstop doing\b|\bi told you\b|^i said\b|^(that'?s|that is|this is|it'?s) not what i\b" \
    && ! printf '%s' "$FIRST" | grep -qiE "^no[,.!]? *(worries|need|problem|rush|continue|keep going|go on|go ahead|thanks|thank you)\b"; then
   printf '%s' " Correction spotted: after fixing it, run reflect to capture the lesson."
-  [ -n "$SID" ] && mkdir -p "$STATE" && jq -nc --arg n "$(printf '%s' "$PROMPT" | head -c 120)" '{time:(now*1000|floor), type:"correction", note:$n}' >> "$STATE/learn-$SID.jsonl"
+  LOG=$(learn_log) && jq -nc --arg n "$(printf '%s' "$PROMPT" | head -c 120)" '{time:(now*1000|floor), type:"correction", note:$n}' >> "$LOG"
 fi
 PR_LINK_PATTERN='https://(www\.)?github\.com/[^/[:space:]]+/[^/[:space:]]+/pull/[0-9]+(#[A-Za-z0-9_-]+)?'
 if [ -z "$NOTIFICATION" ] && [[ $PROMPT =~ $PR_LINK_PATTERN ]]; then
   printf '%s' " PR link: validate every finding, then run reflect on each VALID one before drafting replies."
-  [ -n "$SID" ] && mkdir -p "$STATE" && printf '%s' "$PROMPT" | grep -oE "$PR_LINK_PATTERN" | sort -u \
-    | jq -Rc '{time:(now*1000|floor), type:"pr-review", note:.}' >> "$STATE/learn-$SID.jsonl"
+  LOG=$(learn_log) && printf '%s' "$PROMPT" | grep -oE "$PR_LINK_PATTERN" | sort -u \
+    | jq -Rc '{time:(now*1000|floor), type:"pr-review", note:.}' >> "$LOG"
 fi
 printf "%s" "</rules>"

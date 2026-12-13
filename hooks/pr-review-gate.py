@@ -100,7 +100,7 @@ def main():
     cd = re.match(r"\s*cd\s+(\S+)\s*&&", command)
     if cd and os.path.isdir(os.path.join(cwd, cd.group(1).strip("\"'"))):
         cwd = os.path.join(cwd, cd.group(1).strip("\"'"))
-    repo, branch = git(cwd, "rev-parse", "--show-toplevel"), git(cwd, "branch", "--show-current")
+    repo, _, branch = git(cwd, "rev-parse", "--show-toplevel", "--abbrev-ref", "HEAD").partition("\n")
     if not repo:
         return 0
     prs = os.path.join(STATE, "pr-opened.jsonl")

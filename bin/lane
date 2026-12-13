@@ -50,10 +50,10 @@ cmd_new() {
   git -C "$src" worktree add -q -b "$branch" "$dir/$name" "$sha" \
     && git -C "$src" worktree add -q --detach "$dir/base/$name" "$sha" \
     || { git -C "$src" worktree remove --force "$dir/$name" 2>/dev/null; git -C "$src" branch -q -D "$branch" 2>/dev/null; rm -rf "$dir"; die "$EXIT_BAD_INPUT" "could not create the worktrees"; }
-  jq -n --arg id "$id" --arg src "$src" --arg branch "$branch" --arg base_ref "$base_ref" --arg sha "$sha" \
+  jq -n --arg id "$id" --arg src "$src" --arg branch "$branch" --arg base_ref "$base_ref" \
     --arg path "$dir/$name" --arg base_path "$dir/base/$name" \
     --arg common "$(cd "$src" && cd "$(git rev-parse --git-common-dir)" && pwd -P)" \
-    '{id:$id, status:"active", src:$src, common:$common, branch:$branch, base_ref:$base_ref, base_sha:$sha, branch_path:$path, base_path:$base_path}' \
+    '{id:$id, status:"active", src:$src, common:$common, branch:$branch, base_ref:$base_ref, branch_path:$path, base_path:$base_path}' \
     > "$(lane_json_path "$id")"
   echo "lane $id: $src -> worktree $dir/$name -> branch $branch"
   echo "frozen base: $dir/base/$name (${sha:0:9})"

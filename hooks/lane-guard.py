@@ -41,26 +41,26 @@ while base and not os.path.isdir(base):
     base = os.path.dirname(base)
 
 
-def git(*args):
-    r = subprocess.run(["git", "-C", base, *args], capture_output=True, text=True)
+def git(at, *args):
+    r = subprocess.run(["git", "-C", at, *args], capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
-top, common = git("rev-parse", "--show-toplevel"), git("rev-parse", "--git-common-dir")
+top, _, common = git(base, "rev-parse", "--show-toplevel", "--git-common-dir").partition("\n")
 if not top or not common:
     sys.exit(0)
 common = os.path.realpath(os.path.join(base, common))
 rel = os.path.relpath(path, os.path.realpath(top))
 
 
-# A linked worktree's .git is a one-line "gitdir: <path>" file; the scope pointer lives in that folder.
 def claim_of(worktree):
+    gitdir = git(worktree, "rev-parse", "--absolute-git-dir")
+    if not gitdir:
+        return "", []
     try:
-        dot_git = os.path.join(worktree, ".git")
-        gitdir = dot_git if os.path.isdir(dot_git) else open(dot_git).read().split("gitdir:", 1)[1].strip()
         scope = open(os.path.join(gitdir, "dev-os-scope")).read().strip()
         return scope, [l.strip() for l in open(scope) if l.strip() and not l.lstrip().startswith("#")]
-    except (OSError, IndexError):
+    except OSError:
         return "", []
 
 
