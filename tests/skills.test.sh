@@ -88,8 +88,8 @@ assert_contains "reflect asks first if a grep or hook can catch it" "$RF" "can a
 assert_contains "reflect tags each lesson with its check" "$RF" "check lives in:"
 assert_contains "reflect tags a judgement lesson" "$RF" "judgement:"
 assert_contains "reflect replays the check on the reviewed code" "$RF" "Replay proof"
-assert_contains "reflect caps a lesson line" "$RF" "2500 bytes"
-assert_contains "reflect warns on lessons.md size" "$RF" "44000 bytes"
+assert_contains "reflect keeps the lessons.md 60-line budget" "$RF" "over its 60-line budget"
+assert_contains "reflect warns before lessons.md hits its budget" "$RF" "over 50 lines (\`wc -l\`)"
 assert_contains "reflect adds its files to an active scope first" "$RF" "append each file you will change"
 assert_contains "reflect commits by path and never amends" "$RF" "Never \`--amend\`"
 

@@ -28,8 +28,8 @@ One tag per line, kept short, with a space before it; a tag word in the body is 
 a. **A check** — a fixed pattern → a test, a grep in `build-check`, or a hook. A check beats a sentence.
 b. **A skill edit** — one line in the owning skill's steps or gotchas.
 c. **A lesson** — only for a review finding or a post-release bug: one line in `~/.claude/lessons.md`,
-   the general pattern + `Check:` that catches it. No incident story. A line stays at most 2500 bytes: too long →
-   cut it to the pattern + `Check:`. If a change would take the file above 48000 bytes, stop: park the line in a
+   the general pattern + `Check:` that catches it. No incident story. One line each: too long →
+   cut it to the pattern + `Check:`. If a change would take the file over its 60-line budget, stop: park the line in a
    note, give the user its path, and ask them to run `meditate` first.
 
 ## 3b. Replay proof (review findings)
@@ -43,4 +43,4 @@ misses the finding, sharpen it. Note "replayed on <SHA>: flagged" in the line yo
   Other sessions share the index, so a bare `commit` can sweep in their staged files. Never `--amend`: HEAD may be
   another session's commit. A follow-up is a new commit.
 - Tell the user one plain line per item and where it lives (`file:line`).
-- `lessons.md` over 44000 bytes (`wc -c`) → add: "lessons.md is getting long: run `meditate` when you have a minute."
+- `lessons.md` over 50 lines (`wc -l`) → add: "lessons.md is getting long: run `meditate` when you have a minute."

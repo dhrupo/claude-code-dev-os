@@ -9,7 +9,7 @@ Command: `bin/lane` from the kit (run with no arguments for usage). Lanes live i
 
 ## When
 - Two or more tasks in the same repo at the same time, in separate windows or as agents in one window.
-- A `[parallel]` slice from the plan's `tasks.html`. A slice with its own PR gets its own lane; slices of one PR share a lane.
+- A `[parallel]` slice from the plan's `tasks.md`. A slice with its own PR gets its own lane; slices of one PR share a lane.
 - A before-vs-now check: run the "before" in the frozen base, the "now" in the worktree.
 
 ## Flow
