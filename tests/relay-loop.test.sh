@@ -1,0 +1,82 @@
+#!/bin/bash
+# bin/relay-loop and bin/claude-relay: a handoff starts the next session by itself.
+. "$(dirname "$0")/lib.sh"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+export DEV_OS_STATE="$T/state" DEV_OS_RELAY_TTY=ttytest DEV_OS_RELAY_WAIT=0 DEV_OS_RELAY_END_DELAY=0
+mkdir -p "$T/fakebin" "$T/work" "$T/state"
+HANDOFF="$T/work/handoff.html"; echo "<p>next</p>" > "$HANDOFF"
+LOG="$T/claude.log"
+NOTE="$DEV_OS_STATE/relay-ttytest"
+
+# First run asks relay-loop to end it; later runs just log and exit.
+cat > "$T/fakebin/claude" <<EOF
+#!/bin/bash
+echo "\$PWD|\$DEV_OS_RELAY_LOOP|\$*" >> "$LOG"
+if [ -n "\$FAKE_GONE" ] && [ ! -f "$T/ran" ]; then
+  touch "$T/ran"; printf '%s\\n%s\\n' "\$FAKE_GONE" "$T/work" > "$NOTE"
+fi
+if [ ! -f "$T/ran" ] && [ -n "\$FAKE_HANDOFF" ]; then
+  touch "$T/ran"
+  CLAUDE_PID=\$\$ "$ROOT/bin/relay-loop" "\$FAKE_HANDOFF" >/dev/null
+  sleep 5 & wait
+fi
+EOF
+chmod +x "$T/fakebin/claude"
+export PATH="$T/fakebin:$PATH"
+
+[ -x "$ROOT/bin/relay-loop" ] && ok "relay-loop is executable" || bad "relay-loop is executable"
+[ -x "$ROOT/bin/claude-relay" ] && ok "claude-relay is executable" || bad "claude-relay is executable"
+
+sleep 30 & FAKE=$!
+out=$(cd "$T/work" && CLAUDE_PID=$FAKE "$ROOT/bin/relay-loop" "$T/nope.html" 2>&1); rc=$?
+[ "$rc" -ne 0 ] && ok "missing handoff: non-zero exit" || bad "missing handoff: non-zero exit"
+assert_contains "missing handoff: says so" "$out" "handoff file not found"
+[ ! -f "$NOTE" ] && ok "missing handoff: no note" || bad "missing handoff: no note"
+kill -0 $FAKE 2>/dev/null && ok "missing handoff: session left alone" || bad "missing handoff: session left alone"
+
+out=$(cd "$T/work" && DEV_OS_RELAY_LOOP= CLAUDE_PID=$FAKE "$ROOT/bin/relay-loop" "$HANDOFF" 2>&1); rc=$?
+[ "$rc" -ne 0 ] && [ ! -f "$NOTE" ] && kill -0 $FAKE 2>/dev/null && ok "outside the loop: nothing written, nothing ended" || bad "outside the loop: nothing written, nothing ended"
+
+out=$(cd "$T/work" && DEV_OS_RELAY_LOOP=1 CLAUDE_PID=$FAKE "$ROOT/bin/relay-loop" "$HANDOFF" 2>&1); rc=$?
+[ "$rc" -eq 0 ] && ok "relay-loop exits 0" || bad "relay-loop exits 0 ($rc)"
+assert_contains "note holds the handoff path" "$(sed -n 1p "$NOTE" 2>/dev/null)" "$(cd "$T/work" && pwd -P)/handoff.html"
+[ -d "$(sed -n 2p "$NOTE" 2>/dev/null)" ] && ok "note holds a folder" || bad "note holds a folder"
+for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 $FAKE 2>/dev/null || break; sleep 0.3; done
+kill -0 $FAKE 2>/dev/null && { bad "relay-loop signals CLAUDE_PID"; kill $FAKE; } || ok "relay-loop signals CLAUDE_PID"
+wait $FAKE 2>/dev/null
+
+echo "<p>md</p>" > "$T/work/handoff.md"
+rm -f "$NOTE"; sleep 30 & FAKE=$!
+(cd "$T/work" && DEV_OS_RELAY_LOOP=1 CLAUDE_PID=$FAKE "$ROOT/bin/relay-loop" "$T/work/handoff.md" >/dev/null 2>&1)
+assert_contains "accepts a .md handoff" "$(cat "$NOTE" 2>/dev/null)" "handoff.md"
+kill $FAKE 2>/dev/null; wait $FAKE 2>/dev/null
+
+# claude-relay: no note -> plain claude once, then exit
+rm -f "$NOTE" "$LOG"
+out=$("$ROOT/bin/claude-relay" --foo 2>&1); rc=$?
+[ "$rc" -eq 0 ] && ok "no note: exits" || bad "no note: exits ($rc)"
+[ "$(wc -l < "$LOG" | tr -d ' ')" = 1 ] && ok "no note: claude started once" || bad "no note: claude started once"
+assert_contains "starts plain claude with the given args" "$(cat "$LOG")" "|1|--foo"
+assert_not_contains "no permission-skip flag" "$(cat "$LOG")" "dangerously"
+
+# claude-relay: note -> next session in the note's folder
+mkdir -p "$T/repo"; rm -f "$LOG" "$T/ran"
+out=$(cd "$T/work" && FAKE_HANDOFF="$HANDOFF" DEV_OS_RELAY_LOOP= "$ROOT/bin/claude-relay" 2>&1); rc=$?
+[ "$(wc -l < "$LOG" | tr -d ' ')" = 2 ] && ok "note: claude restarted once, not replayed" || bad "note: claude restarted once, not replayed ($(cat "$LOG"))"
+assert_contains "restart prompt names the handoff" "$(sed -n 2p "$LOG")" "Read $(cd "$T/work" && pwd -P)/handoff.html and do its Next list."
+assert_contains "restart runs in the note's folder" "$(sed -n 2p "$LOG")" "$(cd "$T/work" && pwd -P)|"
+assert_contains "tells what it will start" "$out" "next session from"
+[ ! -f "$NOTE" ] && ok "note is consumed" || bad "note is consumed"
+
+# a note whose handoff vanished stops the loop
+rm -f "$LOG" "$T/ran"
+out=$(FAKE_GONE="$T/gone.html" "$ROOT/bin/claude-relay" 2>&1); rc=$?
+[ "$rc" -ne 0 ] && ok "gone handoff: stops" || bad "gone handoff: stops"
+[ "$(wc -l < "$LOG" | tr -d ' ')" = 1 ] && ok "gone handoff: no second session" || bad "gone handoff: no second session"
+
+flag="--dangerously-skip-""permissions"
+hits=$(cd "$ROOT" && git grep -n -- "$flag" 2>/dev/null || true)
+[ -z "$hits" ] && ok "repo never uses the permission-skip flag" || bad "repo uses the permission-skip flag: $hits"
+
+summary
