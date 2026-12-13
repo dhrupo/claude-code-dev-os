@@ -4,6 +4,8 @@ STATE = os.environ.get("DEV_OS_STATE") or os.path.expanduser("~/.claude/state")
 REVIEWS = ("ponytail-review", "simplify", "code-review")
 WRAPPERS = {"env", "command", "builtin", "exec", "nohup", "sudo", "time", "nice", "timeout", "rtk"}
 KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "coproc"}
+COMMAND_PREFIXES = WRAPPERS | KEYWORDS
+PR_VERBS = ("create", "new")
 SHELLS = {"bash", "sh", "zsh", "dash", "eval"}
 WRAPPER_VALUE_FLAGS = {"-u", "-g", "-a", "-s", "-k", "-C"}
 GH_VALUE_FLAGS = {"-R", "--repo", "--hostname"}
@@ -55,7 +57,7 @@ def is_pr_create(words):
     for j in range(len(rest) - 1):
         before = rest[:j]
         flags_only = all(w.startswith("-") or (n and before[n - 1] in GH_VALUE_FLAGS) for n, w in enumerate(before))
-        if flags_only and rest[j] == "pr" and rest[j + 1] in ("create", "new"):
+        if flags_only and rest[j] == "pr" and rest[j + 1] in PR_VERBS:
             return True
     return False
 
@@ -66,7 +68,7 @@ def without_wrappers(words):
             return []
         if words[0] == "function":
             words = words[2:]
-        elif re.match(r"\w+=", words[0]) or os.path.basename(words[0]) in WRAPPERS | KEYWORDS or re.fullmatch(r"\d+(\.\d+)?[smhd]?", words[0]):
+        elif re.match(r"\w+=", words[0]) or os.path.basename(words[0]) in COMMAND_PREFIXES or re.fullmatch(r"\d+(\.\d+)?[smhd]?", words[0]):
             words = words[1:]
         elif words[0].startswith("-"):
             takes_value = words[0] in WRAPPER_VALUE_FLAGS and len(words) > 1 and os.path.basename(words[1]) != "gh"
@@ -118,12 +120,12 @@ def ponytail_review_installed(repo):
 def main():
     event = json.load(sys.stdin)
     command = (event.get("tool_input") or {}).get("command", "")
-    if event.get("tool_name") != "Bash" or not re.search("create|new", command):
+    if event.get("tool_name") != "Bash" or not any(v in command for v in PR_VERBS):
         return 0
     try:
         opened = opens_pr(command)
     except ValueError:
-        opened = bool(re.search(r"gh\s.*pr\s+(create|new)", command))
+        opened = bool(re.search(r"gh\s.*pr\s+(" + "|".join(PR_VERBS) + ")", command))
     if not opened:
         return 0
     cwd = event.get("cwd", ".")

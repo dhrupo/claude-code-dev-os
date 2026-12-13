@@ -6,5 +6,5 @@ PY="$(dirname "$0")/pr-review-gate.py"
 [ -f "$PY" ] || { echo '{"systemMessage":"dev-os: pr-review-gate.py missing, copy hooks/*.py"}'; exit 0; }
 # Runs on every Bash call: start python only when the command could open a PR.
 INPUT=$(cat)
-[[ $INPUT == *create* || $INPUT == *new* ]] || exit 0
+[[ $INPUT == *create* || ( $INPUT == *gh* && $INPUT == *new* ) ]] || exit 0
 exec python3 -I "$PY" <<<"$INPUT"
