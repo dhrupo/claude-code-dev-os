@@ -59,7 +59,7 @@ hook stays quiet, so nothing runs twice. To move from the copied hooks to the pl
 | `hooks/reminder.sh` | `UserPromptSubmit`: one-paragraph rule reminder; logs prompts that look like a correction |
 | `hooks/scope-guard.sh` (+ `hooks/scope-guard.py`) | `PostToolUse`: warns (never blocks) when an edit lands outside the plan's `scope.txt` |
 | `hooks/stop-check.sh` (+ `hooks/stop-check.py`) | `Stop`: sends the agent back once for out-of-scope files, source with no test, a weakened test, or a final report whose `Status:` line is missing or says COMPLETE beside a NOT_RUN check |
-| `hooks/pr-review-gate.sh` (+ `hooks/pr-review-gate.py`) | `PreToolUse(Bash)`: blocks `gh pr create` until `ponytail-review` (if installed), `/simplify` and `/code-review` ran on this repo and branch |
+| `hooks/pr-review-gate.sh` (+ `hooks/pr-review-gate.py`) | `PreToolUse(Bash)`: blocks `gh pr create` (or `gh pr new`) until `ponytail-review` (if installed), `/simplify` and `/code-review` ran on this repo and branch |
 | `hooks/lane-guard.sh` (+ `hooks/lane-guard.py`) | `PreToolUse` (Edit, Write): blocks an edit to a file another active lane claims, or inside a lane's frozen base |
 | `hooks/learn.sh` (+ `hooks/learn.py`) | `Stop`: a logged mistake blocks once until the `reflect` skill runs |
 | `hooks/ctx-handoff.sh` | `Stop`: offers a fresh session at ~80% context, or when a second plan starts |
@@ -84,14 +84,14 @@ Needs: `git`, `bash`, `python3`, `jq`.
 
 Every hook is a local shell script (some start Python 3 from `hooks/*.py`). "State" is `$DEV_OS_STATE`, default
 `~/.claude/state`. `.git/` means the repo's git folder (`git rev-parse --absolute-git-dir`; in a worktree,
-`.git/worktrees/<name>/`). Git commands only read your work: `rev-parse`, `status`, `diff`, `cat-file`, `branch --show-current` (`git status`
+`.git/worktrees/<name>/`). Git commands only read your work: `rev-parse`, `status`, `diff`, `cat-file` (`git status`
 may refresh `.git/index`, as it always does).
 
 | Hook | Event | Reads | Writes | Can it stop Claude? |
 |---|---|---|---|---|
-| `reminder.sh` | `UserPromptSubmit` | your prompt | a prompt that looks like a correction: its first 120 bytes to `state/learn-<session>.jsonl` | No; adds a rule reminder |
+| `reminder.sh` | `UserPromptSubmit` | your prompt | a prompt that looks like a correction: its first 120 bytes; a GitHub PR link: the link; both to `state/learn-<session>.jsonl` | No; adds a rule reminder |
 | `skill-log.sh` | `PreToolUse(Skill)`, `UserPromptExpansion` | the skill name, the repo and branch | skill, folder, session id, repo and branch to `state/skill-usage.jsonl` | No |
-| `pr-review-gate.sh` | `PreToolUse(Bash)`, `PostToolUse(Bash)` | the Bash command, `state/skill-usage.jsonl`, `state/pr-opened.jsonl` | after a PR opens: repo, branch and time to `state/pr-opened.jsonl` | Blocks `gh pr create` until the three reviews ran |
+| `pr-review-gate.sh` | `PreToolUse(Bash)`, `PostToolUse(Bash)` | the Bash command, `state/skill-usage.jsonl`, `state/pr-opened.jsonl` | after a PR opens: repo, branch and time to `state/pr-opened.jsonl` | Blocks `gh pr create` (or `gh pr new`) until the three reviews ran |
 | `lane-guard.sh` | `PreToolUse` (Edit, Write, MultiEdit, NotebookEdit) | the edited path, each lane's `lane.json` under `$DEV_OS_LANES` (default `~/.dev-os/lanes`), its `.git/dev-os-scope` and `scope.txt` | nothing | Blocks an edit to another lane's claimed file |
 | `scope-guard.sh` | `PostToolUse` (Edit, Write, MultiEdit, NotebookEdit) | the edited path, `.git/dev-os-scope`, the plan's `scope.txt` | nothing | No; adds a warning |
 | `stop-check.sh` | `Stop` | `git status`/`diff`, the plan's `scope.txt`, the last reply in the session transcript | `.git/dev-os-scope.warned`, `state/learn-<session>.jsonl` | Once per new set of problems |
