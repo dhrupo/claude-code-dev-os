@@ -13,7 +13,8 @@ fall_back() { echo "relay-loop: $1; nothing ended. Give the start command by han
 # Prefer the folder the handoff's start command ("cd <dir> && ... claude...") names; the shell may have drifted.
 pick_next_folder() {
   local dir
-  dir=$(grep -oE 'cd [^ <&]+ (&amp;&amp;|&&) ([^<]*(&amp;&amp;|&&) )?([A-Za-z_][A-Za-z0-9_]*=[^ <]* )*([^ <]*/)?claude' "$HANDOFF" \
+  dir=$( { grep -o 'Start command:.*' "$HANDOFF" | tail -1; cat "$HANDOFF"; } \
+    | grep -oE 'cd [^ <&]+ (&amp;&amp;|&&) ([^<]*(&amp;&amp;|&&) )?([A-Za-z_][A-Za-z0-9_]*=[^ <]* )*([^ <]*/)?claude' \
     | head -1 | sed -E 's/^cd ([^ ]+) .*/\1/')
   dir=${dir#[\"\']}; dir=${dir%[\"\']}
   dir=${dir/#\~/"$HOME"}; dir=${dir/#\$HOME/"$HOME"}

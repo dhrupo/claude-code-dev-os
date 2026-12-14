@@ -8,7 +8,7 @@ description: Use after the step 6 review loop (and the deep review, when it runs
 1. `git diff <base>...HEAD` — read the ENTIRE diff top to bottom as if a stranger wrote it.
    Work not committed yet: `git diff $(git merge-base <base> HEAD)`. A plain `git diff <base>` also shows what landed on the base after you branched.
 2. Ask honestly: **would I approve this?** Anything surprising, half-finished, or wider than the plan?
-3. Confirm step 6 ran on the final diff: `ponytail-review` (if installed), `/simplify`, `/code-review` with its valid findings fixed, tests re-run after. Missing → run it now.
+3. Confirm step 6 ran as CLAUDE.md defines it: `ponytail-review` (if installed), `/simplify`, `/code-review` with its valid findings fixed, tests re-run after. Round 2 is the last: its fixes get covering tests, not a 3rd review, and go under `Not proven:` with their commit. A review or its re-run missing → run it now.
    `pr-review-gate.sh` blocks `gh pr create` (or `gh pr new`) until the three reviews ran; it never checks fixed findings or re-run tests: this step does.
 4. Re-check the plan's "What won't change" against the real diff. Each test it names as a guard ("kept safe by …") must be in the build-check covering run or the step 9 rerun; a missing one runs now.
 5. If something is off, say so and go back to build. Don't rationalise it away.

@@ -107,6 +107,9 @@ relay_note() {
 }
 relay_note "<pre><code>cd $T/good &amp;&amp; claude-relay</code></pre><p>Quoted: <code>cd $T/evil &amp;&amp; claude-relay --model x</code></p>" >/dev/null
 assert_contains "the first start command wins" "$(sed -n 2p "$NOTE" 2>/dev/null)" "$(cd "$T/good" && pwd -P)"
+relay_note "<p>Fix: key on the \"Start command:\" line. Quoted: <code>cd $T/evil &amp;&amp; claude-relay</code></p>
+<p><strong>Start command:</strong> <code>cd $T/good &amp;&amp; clauded-work 'Read it'</code></p>" >/dev/null
+assert_contains "the Start command line beats a quoted start command above it" "$(sed -n 2p "$NOTE" 2>/dev/null)" "$(cd "$T/good" && pwd -P)"
 relay_note "<pre><code>cd ~/good &amp;&amp; claude-relay</code></pre>" >/dev/null
 assert_contains "cd ~/dir resolves under HOME" "$(sed -n 2p "$NOTE" 2>/dev/null)" "$(cd "$T/good" && pwd -P)"
 relay_note "<pre><code>cd \"\$HOME/good\" &amp;&amp; claude-relay</code></pre>" >/dev/null
@@ -123,7 +126,7 @@ out=$(FAKE_GONE="$T/gone.html" "$ROOT/bin/claude-relay" 2>&1); rc=$?
 
 QDIR="$T/it's; touch $T/pwned #"; mkdir -p "$QDIR"; echo "<p>q</p>" > "$QDIR/handoff.html"
 printf '%s\n%s\n' "$QDIR/handoff.html" "$QDIR" > "$NOTE"
-STOPPED=$(set -m; DEV_OS_RELAY_WAIT=3 bash -c 'relay=$1; shift; . "$relay"' _ <(sed '/^rm -f "\$NOTE"$/d; /^DEV_OS_RELAY_LOOP=1 claude "\$@"; code=\$?$/d' "$ROOT/bin/claude-relay") --model opus -c > "$T/stopped.out" 2>&1 & sleep 1; kill -INT %1; wait %1; cat "$T/stopped.out")
+STOPPED=$(set -m; DEV_OS_RELAY_WAIT=3 bash -c 'relay=$1; shift; . "$relay"' _ <(sed '/^rm -f "\$NOTE"$/d; /^DEV_OS_RELAY_LOOP=1 claude "\$@"; code=\$?$/d' "$ROOT/bin/claude-relay") --model opus -c > "$T/stopped.out" 2>&1 & for _ in $(seq 50); do grep -q "Ctrl+C within" "$T/stopped.out" && break; sleep 0.2; done; sleep 0.2; kill -INT %1; wait %1; cat "$T/stopped.out")
 BYHAND=${STOPPED#*Start it by hand: }
 (cd "$T" && PATH="$T/fakebin:$PATH" bash -c "$BYHAND") >/dev/null 2>&1
 assert_contains "stopped: the by-hand command is offered" "$STOPPED" "Start it by hand: "

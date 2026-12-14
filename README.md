@@ -92,7 +92,7 @@ may refresh `.git/index`, as it always does).
 
 | Hook | Event | Reads | Writes | Can it stop Claude? |
 |---|---|---|---|---|
-| `reminder.sh` | `UserPromptSubmit` | your prompt | a prompt that looks like a correction: its first 120 bytes; a GitHub PR link: the link; both to `state/learn-<session>.jsonl` | No; adds a rule reminder |
+| `reminder.sh` | `UserPromptSubmit` | your prompt | a prompt that looks like a correction: its first 120 bytes; a GitHub PR link with "review is in" or a review anchor: the link; both to `state/learn-<session>.jsonl` | No; adds a rule reminder |
 | `skill-log.sh` | `PreToolUse(Skill)`, `UserPromptExpansion` | the skill name, the repo and branch | skill, folder, session id, repo and branch to `state/skill-usage.jsonl` | No |
 | `pr-review-gate.sh` | `PreToolUse(Bash)`, `PostToolUse(Bash)` | the Bash command, `state/skill-usage.jsonl`, `state/pr-opened.jsonl` | after a PR opens: repo, branch and time to `state/pr-opened.jsonl` | Blocks `gh pr create` (or `gh pr new`) until the three reviews ran |
 | `lane-guard.sh` | `PreToolUse` (Edit, Write, MultiEdit, NotebookEdit) | the edited path, each lane's `lane.json` under `$DEV_OS_LANES` (default `~/.dev-os/lanes`), its `.git/dev-os-scope` and `scope.txt` | nothing | Blocks an edit to another lane's claimed file |

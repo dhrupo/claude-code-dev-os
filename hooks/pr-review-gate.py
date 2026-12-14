@@ -8,10 +8,13 @@ COMMAND_PREFIXES = WRAPPERS | KEYWORDS
 PR_VERBS = ("create", "new")
 PR_COMMAND = re.compile(r"\bgh\b.*?\bpr\s+(" + "|".join(PR_VERBS) + r")\b", re.S)
 PR_VERB = re.compile(r"\bpr\s+(" + "|".join(PR_VERBS) + r")\b")
-CD = re.compile(r"(?:^|[;&|({\n])\s*(?:(?:if|then|do|else)\s+)?cd\s+(\"[^\"]*\"|'[^']*'|\S+)(?=\s*(?:&&|\|\||;|\n))")
+CD = re.compile(r"(?:^|[;&|({\n])\s*(?:(?:if|then|do|else)\s+)?(popd|(?:cd|pushd)\s+(?:-[LPe@]+\s+|--\s+)*(\"[^\"]*\"|'[^']*'|\S+))(?=(?:\s+(?:\d?[<>]{1,2}|&>>?)&?\s*[^\s<>&;|]+)*\s*(?:&&|\|\||;|\n))")
+REPO_FLAGS = {"-R", "--repo"}
+GH_PR_CALL = re.compile(r"\bgh\b[^;&|\n]*?\bpr\s+(?:" + "|".join(PR_VERBS) + r")\b[^;&|\n]*")
+REPO_FLAG = re.compile(r"(?:^|\s)(?:" + "|".join(REPO_FLAGS) + r")(?:=|\s)")
 SHELLS = {"bash", "sh", "zsh", "dash", "eval"}
 WRAPPER_VALUE_FLAGS = {"-u", "-g", "-a", "-s", "-k", "-C"}
-GH_VALUE_FLAGS = {"-R", "--repo", "--hostname"}
+GH_VALUE_FLAGS = REPO_FLAGS | {"--hostname"}
 
 
 HEREDOC = re.compile(r"(?<!<)<<-?\s*([\"']?)([A-Za-z_][^\s\"';&|<>()]*)\1")
@@ -24,18 +27,21 @@ def mask_quotes_and_arithmetic(line):
                   lambda m: m.group(0) if m.group(1) else " " * len(m.group(0)), line)
 
 
-def without_heredoc_bodies(text):
+def without_heredoc_bodies(text, blank=False):
+    # blank=True keeps the length, so match positions still fit the original text.
     kept, delimiter = [], None
     for line in text.split("\n"):
         if delimiter:
             delimiter = None if line.strip() == delimiter else delimiter
+            if blank:
+                kept.append(" " * len(line))
             continue
         masked = mask_quotes_and_arithmetic(line)
         match = HEREDOC.search(masked)
         if match:
             if not FEEDS_SHELL.search(masked):
                 delimiter = match.group(2)
-            line = line[:match.start()] + line[match.end():]
+            line = line[:match.start()] + (" " * (match.end() - match.start()) if blank else "") + line[match.end():]
         kept.append(line)
     return "\n".join(kept)
 
@@ -133,6 +139,37 @@ def ponytail_review_installed(repo):
                 os.path.join(repo, ".claude", "skills")]
     return any(glob.glob(os.path.join(p, "ponytail-review", "SKILL.md")) for p in patterns)
 
+def subshell_closes_before_gh(masked, start, end):
+    depth = 0
+    for char in masked[:start]:
+        depth = max(0, depth + (char == "(") - (char == ")"))
+    if not depth:
+        return False
+    level = depth
+    for char in masked[start:end]:
+        level += (char == "(") - (char == ")")
+        if level < depth:
+            return True
+    return False
+
+
+def folder_gh_runs_in(cwd, command, masked, end):
+    pushed = []
+    for m in CD.finditer(command[:end]):
+        if masked[m.start(1)] == " " or subshell_closes_before_gh(masked, m.start(1), end):
+            continue
+        if m.group(1) == "popd":
+            cwd = pushed.pop() if pushed else cwd
+            continue
+        folder = os.path.join(cwd, os.path.expandvars(os.path.expanduser(m.group(2).strip("\"'"))))
+        if not os.path.isdir(folder):
+            continue
+        if m.group(1).startswith("pushd"):
+            pushed.append(cwd)
+        cwd = folder
+    return cwd
+
+
 def main():
     event = json.load(sys.stdin)
     command = (event.get("tool_input") or {}).get("command", "")
@@ -145,16 +182,20 @@ def main():
     if not opened:
         return 0
     cwd = event.get("cwd", ".")
-    verb = PR_VERB.search(mask_quotes_and_arithmetic(command))
-    cds = CD.findall(command[:verb.start()] if verb else command)
-    target = cds and os.path.join(cwd, os.path.expandvars(os.path.expanduser(cds[-1].strip("\"'"))))
-    if target and os.path.isdir(target):
-        cwd = target
+    scanned = without_heredoc_bodies(command, blank=True)
+    masked = mask_quotes_and_arithmetic(scanned)
+    verb = PR_VERB.search(masked)
+    end = verb.start() if verb else len(command)
+    cwd = folder_gh_runs_in(cwd, scanned, masked, end)
     repo, _, branch = git(cwd, "rev-parse", "--show-toplevel", "--abbrev-ref", "HEAD").partition("\n")
     post = event.get("hook_event_name") == "PostToolUse"
     if not repo:
         if post:
             return 0
+        gh_call = GH_PR_CALL.search(masked)
+        if gh_call and REPO_FLAG.search(gh_call.group()):
+            sys.stderr.write("PR gate: -R/--repo names the repo, but this folder has no local checkout of it, so the reviews cannot be checked. Run the PR command from the repo's checkout.\n")
+            return 2
         sys.stderr.write("PR gate: no git repo here, so the reviews cannot be checked. cd into the repo first, then open the PR.\n")
         return 2
     prs = os.path.join(STATE, "pr-opened.jsonl")

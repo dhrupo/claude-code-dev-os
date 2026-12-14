@@ -11,7 +11,7 @@ export DEV_OS_STATE=$T/state
 export CLAUDE_CONFIG_DIR=$T/cfg; mkdir -p "$T/cfg/skills/ponytail-review"; echo x > "$T/cfg/skills/ponytail-review/SKILL.md"
 
 skill() { printf '{"tool_name":"Skill","session_id":"S","cwd":"%s","tool_input":{"skill":"%s"}}' "${2:-$R}" "$1" | "$H/skill-log.sh"; }
-send()  { printf '{"hook_event_name":"%s","tool_name":"Bash","session_id":"S","cwd":"%s","tool_input":{"command":%s},"tool_response":"%s"}' "$1" "${CWD:-$R}" "$(jq -Rn --arg c "$2" '$c')" "${3-}" | "$H/pr-review-gate.sh" 2>"$T/err"; echo $?; }
+send()  { printf '{"hook_event_name":"%s","tool_name":"Bash","session_id":"S","cwd":"%s","tool_input":{"command":%s},"tool_response":"%s"}' "$1" "${CWD:-$R}" "$(jq -Rn --arg c "$2" '$c')" "${3-}" | perl -e "alarm ${ALARM:-0}; exec @ARGV" "$H/pr-review-gate.sh" 2>"$T/err"; echo $?; }
 run()   { send PreToolUse "$1"; }
 gate()  { run "gh $P --base main"; }
 opened() { send PostToolUse "gh $P" "https://github.com/a/b/pull/7" >/dev/null; }
@@ -102,8 +102,18 @@ expect "cd x; targets that repo" "$(CWD=$O run "cd $R; gh $P")" 0
 expect "a cd after another command targets that repo" "$(CWD=$T run "git status && cd $R && gh $P")" 0
 expect "a cd after the PR command is not its folder" "$(run "gh $P && cd $T && true")" 0
 echo "# no repo resolves: fail closed (reviews are logged for the repo)"
-expect "a non-repo folder with --repo blocks" "$(CWD=$T run "gh $P --repo o/r --head lane/a --fill")" 2
+expect "a non-repo folder blocks" "$(CWD=$T run "gh $P --fill")" 2
 assert_contains "says to cd into the repo" "$(cat "$T/err")" "cd into the repo"
+expect "a non-repo folder with --repo blocks" "$(CWD=$T run "gh $P --repo o/r --head lane/a --fill")" 2
+assert_contains "--repo with no checkout gets its own message" "$(cat "$T/err")" "no local checkout"
+expect "a non-repo folder with -R blocks" "$(CWD=$T run "gh $P -R o/r --fill")" 2
+assert_contains "-R with no checkout gets its own message" "$(cat "$T/err")" "no local checkout"
+expect "another tool's -R in a non-repo folder blocks" "$(CWD=$T run "ls -R && gh $P --fill")" 2
+assert_contains "another tool's -R gets the cd message" "$(cat "$T/err")" "cd into the repo"
+expect "a -R after the PR command blocks" "$(CWD=$T run "gh $P --fill; ls -R .")" 2
+assert_contains "a -R after the PR command gets the cd message" "$(cat "$T/err")" "cd into the repo"
+expect "gh -R before pr blocks" "$(CWD=$T run "gh -R o/r $P --fill")" 2
+assert_contains "gh -R before pr gets its own message" "$(cat "$T/err")" "no local checkout"
 expect "a later cd into a non-repo folder blocks" "$(run "git status && cd $T && gh $P")" 2
 S="$T/my-gh tool"; mkdir "$S" && git -C "$S" init -q -b feat/x && git -C "$S" -c user.name=t -c user.email=t@t commit -q --allow-empty -m a; reviews "$S"
 expect "a quoted cd path with gh and a space targets that repo" "$(CWD=$T run "cd \"$S\" && gh $P")" 0
@@ -117,6 +127,33 @@ expect "a cd in a { } group targets that repo" "$(CWD=$T run "{ cd $R; gh $P; }"
 expect "if cd x; then targets that repo" "$(CWD=$T run "if cd $R; then gh $P; fi")" 0
 expect "a cd inside the PR body is not its folder" "$(CWD=$T run "cd $R && gh $P --body \"Steps:
 cd $T && gh pr new\"")" 0
+expect "a cd inside a closed subshell is not gh's folder" "$(run "(cd $T && ls) && gh $P")" 0
+expect "a closed subshell's cd into a reviewed repo does not pass an unreviewed one" "$(CWD=$O run "(cd $R && git log -1); gh $P")" 2
+expect "pushd x && targets that repo" "$(CWD=$T run "pushd $R && gh $P")" 0
+expect "cd x 2>/dev/null && targets that repo" "$(CWD=$T run "cd $R 2>/dev/null && gh $P")" 0
+expect "a long > run after cd is checked within 5 s" "$(ALARM=5 run "cd $T $(printf '>%.0s' $(seq 40)) y | gh $P")" 0
+expect "a long >a1 run after cd is checked within 5 s" "$(ALARM=5 run "cd $T $(printf '>a1%.0s' $(seq 30)) y | gh $P")" 0
+expect "pushd then popd is back in the unreviewed repo" "$(CWD=$O run "pushd $R && popd && gh $P")" 2
+expect "a cd inside a quoted commit message is not gh's folder" "$(CWD=$O run "git commit -m \"x; cd $R && y\" && gh $P")" 2
+expect "a case pattern ) after cd keeps the cd" "$(CWD=$T run "cd $R && case x in x) gh $P;; esac")" 0
+expect "a ) in a heredoc body after cd keeps the cd" "$(CWD=$T run "cd $R && cat <<EOF
+)
+EOF
+gh $P")" 0
+expect "relative cds chain from the folder before them" "$(CWD=$O run "cd $T && cd repo && gh $P")" 0
+expect "cd x > /dev/null && targets that repo" "$(CWD=$T run "cd $R > /dev/null && gh $P")" 0
+expect "cd x &>/dev/null && targets that repo" "$(CWD=$T run "cd $R &>/dev/null && gh $P")" 0
+expect "cd -- x && targets that repo" "$(CWD=$R run "cd -- $O && gh $P")" 2
+expect "an apostrophe in a heredoc body does not hide a later cd" "$(CWD=$R run "git commit -F- <<EOF
+Don't ship yet
+EOF
+cd $O && gh $P --body 'x'")" 2
+expect "a cd inside a heredoc body is not gh's folder" "$(CWD=$O run "cat > /dev/null <<EOF
+cd $R && make
+EOF
+gh $P")" 2
+expect "a case ) before a closed subshell does not keep its cd" "$(CWD=$O run "case x in a) ;; esac; (cd $R && git log -1); gh $P")" 2
+expect "a cd that cannot be resolved keeps the folder before it" "$(CWD=$R run "cd $O && cd \"\$SUB\" && gh $P")" 2
 rm "$DEV_OS_STATE/skill-usage.jsonl"
 
 echo "# other repo or branch does not count"
