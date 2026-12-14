@@ -81,6 +81,9 @@ git -C "$Z" checkout -q lane/zeta; "$LANE" rm zeta --force --yes >/dev/null 2>&1
 "$LANE" new eps "$SRC" >/dev/null 2>&1; E="$DEV_OS_LANES/eps/proj"
 echo sq > "$E/src/sq.txt"; git -C "$E" add -A; git -C "$E" commit -qm squashed
 assert_contains "rm --force removes a squash-merged lane" "$("$LANE" rm eps --force --yes 2>&1)" "removed"
+"$LANE" new gone "$SRC" >/dev/null 2>&1; rm -rf "$DEV_OS_LANES/gone/proj"
+assert_contains "a lane whose folder is gone is pointed at --force" "$("$LANE" rm gone --yes 2>&1)" "use --force"
+"$LANE" rm gone --force --yes >/dev/null 2>&1; git -C "$SRC" worktree prune
 assert_contains "rm works on a clean lane with no commits" "$("$LANE" rm alpha --yes 2>&1)" "removed"
 
 echo "# kit rules"
