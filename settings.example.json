@@ -1,13 +1,14 @@
 {
   "permissions": {
-    "ask": ["Bash(git push:*)", "Bash(git -C * push *)", "Bash(gh pr create:*)"]
+    "ask": ["Bash(git push:*)", "Bash(git -C * push *)", "Bash(gh pr create:*)", "Bash(gh pr new:*)"]
   },
   "hooks": {
     "UserPromptSubmit": [
       { "hooks": [{ "type": "command", "command": "~/.claude/hooks/reminder.sh", "timeout": 5 }] }
     ],
     "PostToolUse": [
-      { "matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{ "type": "command", "command": "~/.claude/hooks/scope-guard.sh", "timeout": 5 }] }
+      { "matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{ "type": "command", "command": "~/.claude/hooks/scope-guard.sh", "timeout": 5 }] },
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "~/.claude/hooks/pr-review-gate.sh", "timeout": 10 }] }
     ],
     "Stop": [
       { "hooks": [
@@ -17,7 +18,9 @@
       ] }
     ],
     "PreToolUse": [
-      { "matcher": "Skill", "hooks": [{ "type": "command", "command": "~/.claude/hooks/skill-log.sh", "timeout": 5 }] }
+      { "matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{ "type": "command", "command": "~/.claude/hooks/lane-guard.sh", "timeout": 5 }] },
+      { "matcher": "Skill", "hooks": [{ "type": "command", "command": "~/.claude/hooks/skill-log.sh", "timeout": 5 }] },
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "~/.claude/hooks/pr-review-gate.sh", "timeout": 10 }] }
     ],
     "UserPromptExpansion": [
       { "hooks": [{ "type": "command", "command": "~/.claude/hooks/skill-log.sh", "timeout": 5 }] }

@@ -1,0 +1,120 @@
+#!/bin/bash
+# lane: one task = one git worktree plus a frozen base worktree at the start commit.
+# A lane's claim is the active plan's scope.txt; hooks/lane-guard.sh blocks other lanes' edits to it.
+set -uo pipefail
+
+LANES_ROOT=${DEV_OS_LANES:-$HOME/.dev-os/lanes}
+EXIT_BAD_INPUT=2
+EXIT_DIRTY_WORKTREE=5
+EXIT_UNMERGED_BRANCH=6
+
+usage() {
+  echo "usage: lane new <id> <repo> [--base <ref>] [--branch <name>]"
+  echo "       lane list | lane done <id> | lane rm <id> [--yes] [--force]"
+  exit "$EXIT_BAD_INPUT"
+}
+
+die() { local code=$1; shift; echo "lane: $*" >&2; exit "$code"; }
+
+lane_json_path() { echo "$LANES_ROOT/$1/lane.json"; }
+
+require_lane_id() {
+  [[ ${1:-} =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] || die "$EXIT_BAD_INPUT" "lane id must be lowercase letters, digits and dashes (got '${1:-}')"
+}
+
+require_lane() {
+  require_lane_id "${1:-}"
+  [ -f "$(lane_json_path "$1")" ] || die "$EXIT_BAD_INPUT" "no lane $1"
+}
+
+cmd_new() {
+  local id=${1:-} src=${2:-} base_ref="" branch="" name sha dir
+  [ $# -ge 2 ] || usage
+  shift 2
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --base) base_ref=${2:-}; shift 2 || usage ;;
+      --branch) branch=${2:-}; shift 2 || usage ;;
+      *) usage ;;
+    esac
+  done
+  require_lane_id "$id"
+  git -C "$src" rev-parse --git-dir >/dev/null 2>&1 || die "$EXIT_BAD_INPUT" "$src is not a git repo"
+  src=$(cd "$src" && git rev-parse --show-toplevel)
+  [ ! -e "$LANES_ROOT/$id" ] || die "$EXIT_BAD_INPUT" "lane $id already exists"
+  [ -n "$base_ref" ] || base_ref=$(git -C "$src" symbolic-ref -q --short HEAD || echo HEAD)
+  sha=$(git -C "$src" rev-parse -q --verify "$base_ref^{commit}") || die "$EXIT_BAD_INPUT" "unknown base $base_ref"
+  : "${branch:=lane/$id}"
+  ! git -C "$src" show-ref -q --verify "refs/heads/$branch" || die "$EXIT_BAD_INPUT" "branch $branch already exists"
+  name=$(basename "$src"); dir=$LANES_ROOT/$id
+  mkdir -p "$dir/base"
+  git -C "$src" worktree add -q -b "$branch" "$dir/$name" "$sha" \
+    && git -C "$src" worktree add -q --detach "$dir/base/$name" "$sha" \
+    || { git -C "$src" worktree remove --force "$dir/$name" 2>/dev/null; git -C "$src" branch -q -D "$branch" 2>/dev/null; rm -rf "$dir"; die "$EXIT_BAD_INPUT" "could not create the worktrees"; }
+  jq -n --arg id "$id" --arg src "$src" --arg branch "$branch" --arg base_ref "$base_ref" \
+    --arg path "$dir/$name" --arg base_path "$dir/base/$name" \
+    --arg common "$(cd "$src" && cd "$(git rev-parse --git-common-dir)" && pwd -P)" \
+    '{id:$id, status:"active", src:$src, common:$common, branch:$branch, base_ref:$base_ref, branch_path:$path, base_path:$base_path}' \
+    > "$(lane_json_path "$id")"
+  echo "lane $id: $src -> worktree $dir/$name -> branch $branch"
+  echo "frozen base: $dir/base/$name (${sha:0:9})"
+}
+
+cmd_list() {
+  local j claim
+  for j in "$LANES_ROOT"/*/lane.json; do
+    [ -f "$j" ] || continue
+    claim=$(git -C "$(jq -r .branch_path "$j")" rev-parse --absolute-git-dir 2>/dev/null)/dev-os-scope
+    [ -f "$claim" ] && claim="claim: $(cat "$claim")" || claim="no claim"
+    printf '%s  %s  %s  %s\n' "$(jq -r .id "$j")" "$(jq -r .status "$j")" "$(jq -r .branch "$j")" "$claim"
+  done
+}
+
+cmd_done() {
+  local j
+  require_lane "${1:-}"; j=$(lane_json_path "$1")
+  jq '.status = "done"' "$j" > "$j.tmp" && mv "$j.tmp" "$j"
+  echo "lane $1: done (worktrees kept until lane rm)"
+}
+
+# Safe to delete: nothing the base or the remote lacks, or already merged into the base branch.
+is_branch_safe_to_remove() {
+  local src=$1 wt=$2 base_ref=$3 branch=$4 tip
+  tip=$(git -C "$wt" rev-parse -q --verify HEAD) || return 1
+  git -C "$src" merge-base --is-ancestor "$tip" "$base_ref" 2>/dev/null && return 0
+  git -C "$src" merge-base --is-ancestor "$tip" HEAD 2>/dev/null && return 0
+  git -C "$src" merge-base --is-ancestor "$tip" "refs/remotes/origin/$branch" 2>/dev/null
+}
+
+cmd_rm() {
+  local id=${1:-} j src wt branch answer arg yes="" force=""
+  require_lane "$id"; j=$(lane_json_path "$id")
+  shift
+  for arg in "$@"; do
+    case $arg in --yes) yes=1 ;; --force) force=1 ;; *) usage ;; esac
+  done
+  src=$(jq -r .src "$j"); wt=$(jq -r .branch_path "$j"); branch=$(jq -r .branch "$j")
+  [ -z "$(git -C "$wt" status --porcelain 2>/dev/null)" ] || die "$EXIT_DIRTY_WORKTREE" "refusing: $wt has uncommitted changes"
+  [ -n "$force" ] || [ ! -d "$wt" ] || [ "$(git -C "$wt" symbolic-ref -q --short HEAD)" = "$branch" ] \
+    || die "$EXIT_UNMERGED_BRANCH" "refusing: $wt is not on $branch; check out $branch first"
+  # --force: a squash merge leaves the tip outside the base's history, so the merged check cannot see it.
+  [ -n "$force" ] || is_branch_safe_to_remove "$src" "$wt" "$(jq -r .base_ref "$j")" "$branch" \
+    || die "$EXIT_UNMERGED_BRANCH" "refusing: $branch is not merged or fully pushed (squash-merged? use --force)"
+  if [ -z "$yes" ]; then
+    printf 'Remove lane %s and its worktrees? [y/N] ' "$id"
+    read -r answer; [ "$answer" = y ] || exit 1
+  fi
+  git -C "$src" worktree remove --force "$(jq -r .base_path "$j")"
+  git -C "$src" worktree remove --force "$wt"
+  git -C "$src" branch -q -D "$branch" 2>/dev/null
+  rm -rf "${LANES_ROOT:?}/$id"
+  echo "lane $id: removed"
+}
+
+case ${1:-} in
+  new) shift; cmd_new "$@" ;;
+  list) cmd_list ;;
+  done) cmd_done "${2:-}" ;;
+  rm) shift; cmd_rm "$@" ;;
+  *) usage ;;
+esac

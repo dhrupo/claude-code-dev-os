@@ -12,7 +12,7 @@ assert_contains "marketplace has an owner" "$(jq -r '.owner.name // empty' "$M" 
 PV=$(jq -r .version "$P" 2>/dev/null); MV=$(jq -r '.plugins[] | select(.name=="dev-os") | .version' "$M" 2>/dev/null)
 assert_contains "plugin has a semver version (got $PV)" "$(printf '%s' "$PV" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$')" "$PV"
 assert_contains "plugin.json alone owns the version (marketplace has none)" "[$MV]" "[null]"
-assert_contains "plugin version is 2.3.0" "$PV" "2.3.0"
+assert_contains "plugin version is 3.0.0" "$PV" "3.0.0"
 assert_contains "listing links to support (GitHub issues)" "[$(jq -r '.supportUrl // empty' "$P" 2>/dev/null)]" "[https://github.com/dhrupo/claude-code-dev-os/issues]"
 assert_contains "listing links to documentation (README)" "[$(jq -r '.documentationUrl // empty' "$P" 2>/dev/null)]" "[https://github.com/dhrupo/claude-code-dev-os#readme]"
 assert_contains "listing links to the privacy section" "[$(jq -r '.privacyPolicyUrl // empty' "$P" 2>/dev/null)]" "[https://github.com/dhrupo/claude-code-dev-os#privacy]"
@@ -59,12 +59,15 @@ assert_contains "plugin hook silent when wired by hand" "[$(prompt | CLAUDE_PLUG
 assert_contains "a different hook name does not silence it" "$(prompt | CLAUDE_PLUGIN_ROOT="$PWD" DEV_OS_USER_SETTINGS="$W/other.json" hooks/reminder.sh)" "<rules>"
 
 echo "# setup-check: push ask missing → said once; added → silent and re-armed"
-printf '{"permissions":{"ask":["Bash(git push:*)","Bash(git -C * push *)","Bash(gh pr create:*)"]}}' > "$W/ask.json"
+printf '{"permissions":{"ask":["Bash(git push:*)","Bash(git -C * push *)","Bash(gh pr create:*)"]}}' > "$W/ask3.json"
+jq '.permissions.ask += ["Bash(gh pr new:*)"]' "$W/ask3.json" > "$W/ask.json"
 sc() { DEV_OS_USER_SETTINGS="$1" hooks/setup-check.sh </dev/null 2>&1; }
 assert_contains "missing ask → one message" "$(sc "$W/none.json")" "README"
 assert_contains "second session silent" "[$(sc "$W/none.json")]" "[]"
 assert_contains "ask present → silent" "[$(sc "$W/ask.json")]" "[]"
 assert_contains "removed again → warns again" "$(sc "$W/none.json")" "README"
+rm -f "$DEV_OS_STATE/setup-check.warned"
+assert_contains "the gh pr new ask missing → one message" "$(sc "$W/ask3.json")" "gh pr new"
 
 echo "# both read the active config folder (CLAUDE_CONFIG_DIR), not always ~/.claude"
 mkdir -p "$W/cfg" && printf '{}' > "$W/cfg/settings.json" && rm -f "$DEV_OS_STATE/setup-check.warned"
@@ -92,7 +95,7 @@ printf '{"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"\\"
 assert_contains "another tool's hook with the same name does not silence the kit's" "$(prompt | CLAUDE_PLUGIN_ROOT="$PWD" DEV_OS_USER_SETTINGS="$W/sameName.json" hooks/reminder.sh)" "<rules>"
 assert_contains "a quoted hand-wired kit copy still counts" "[$(prompt | CLAUDE_PLUGIN_ROOT="$PWD" DEV_OS_USER_SETTINGS="$W/quoted.json" hooks/reminder.sh)]" "[]"
 printf '{"permissions":{"ask":["Bash(git push:*)"]}}' > "$W/onlypush.json"; rm -f "$DEV_OS_STATE/setup-check.warned"
-assert_contains "setup-check wants all three ask rules" "$(DEV_OS_USER_SETTINGS="$W/onlypush.json" hooks/setup-check.sh </dev/null)" "README"
+assert_contains "setup-check wants all four ask rules" "$(DEV_OS_USER_SETTINGS="$W/onlypush.json" hooks/setup-check.sh </dev/null)" "README"
 ( umask 022
   printf '{"tool_name":"Skill","tool_input":{"skill":"x"},"cwd":"/p","session_id":"s1"}' | env -u CLAUDE_PLUGIN_ROOT DEV_OS_STATE="$W/st-skill" hooks/skill-log.sh
   env -u CLAUDE_PLUGIN_ROOT DEV_OS_USER_SETTINGS="$W/none.json" DEV_OS_STATE="$W/st-setup" hooks/setup-check.sh >/dev/null </dev/null )
@@ -103,7 +106,7 @@ assert_contains "setup-check.sh creates a private state folder" "[$(ls -ld "$W/s
 assert_contains "setup-check.warned is private" "[$(ls -l "$W/st-setup/setup-check.warned" 2>/dev/null | cut -c1-10)]" "[-rw-------]"
 assert_contains "settings.example.json asks for git -C push too" "$(jq -r '.permissions.ask | join(" ")' settings.example.json)" 'Bash(git -C * push *)'
 assert_not_contains "Known gaps no longer says git -C is uncaught" "$(sed -n '/^## Known gaps/,/^## Make/p' README.md)" 'does not catch `git -C . push`'
-for f in .claude-plugin/ hooks/hooks.json hooks/setup-check.sh hooks/dedupe.sh hooks/learn.py hooks/scope-guard.py hooks/stop-check.py; do
+for f in .claude-plugin/ hooks/hooks.json hooks/setup-check.sh hooks/dedupe.sh hooks/learn.py hooks/scope-guard.py hooks/stop-check.py hooks/pr-review-gate.py hooks/lane-guard.py; do
   assert_contains "README inventory lists $f" "$(sed -n "/^## What's inside/,/^## Start here/p" README.md)" "$f"
 done
 
@@ -112,7 +115,7 @@ SH=$(ls hooks/*.sh 2>/dev/null)
 assert_not_contains "hook scripts found" "[$(printf '%s' "$SH" | wc -w | tr -d ' ')]" "[0]"
 assert_contains "no hook runs inline python3 -c" "[$(grep -l 'python3 -c' $SH 2>/dev/null)]" "[]"
 mkdir -p "$W/proj"; printf 'raise SystemExit("project json.py loaded")\n' > "$W/proj/json.py"
-for h in learn scope-guard stop-check; do
+for h in learn scope-guard stop-check pr-review-gate lane-guard; do
   assert_contains "hooks/$h.sh execs its .py isolated (-I)" "$(cat "hooks/$h.sh")" 'exec python3 -I "$PY"'
   assert_contains "hooks/$h.sh points PY at $h.py" "$(cat "hooks/$h.sh")" "PY=\"\$(dirname \"\$0\")/$h.py\""
   assert_contains "hooks/$h.py exists" "$(test -s "hooks/$h.py" && echo yes)" "yes"
@@ -137,7 +140,7 @@ assert_contains "v1 upgrade copies stop-check.py with stop-check.sh" "$(cat READ
 echo "# README discloses what the plugin runs"
 RUNS=$(sed -n '/^## What the plugin runs/,/^## /p' README.md)
 HOOKS=$(jq -r '.. | .command? // empty' hooks/hooks.json 2>/dev/null | sed 's#.*/hooks/##' | sort -u)
-assert_contains "hooks.json wires 8 scripts" "[$(printf '%s\n' "$HOOKS" | grep -c .)]" "[8]"
+assert_contains "hooks.json wires 10 scripts" "[$(printf '%s\n' "$HOOKS" | grep -c .)]" "[10]"
 for s in $HOOKS; do assert_contains "What the plugin runs names $s" "$RUNS" "\`$s\`"; done
 assert_contains "What the plugin runs says no network calls" "$RUNS" "No network calls"
 assert_contains "What the plugin runs says settings are never edited" "$RUNS" "never edits your settings"
