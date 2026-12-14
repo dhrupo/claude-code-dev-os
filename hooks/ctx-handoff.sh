@@ -26,4 +26,4 @@ fi
 PCT=$(tr -dc '0-9' < "$STATE/ctx-$SID.txt")
 [ -n "$PCT" ] && [ "$PCT" -ge 80 ] || exit 0
 touch "$STATE/ctx-$SID.asked"
-jq -n --arg p "$PCT" '{decision:"block", reason:("CONTEXT: about \($p)% used. Finish the current step, then ask the user: hand off to a fresh session? On yes, write a handoff note (goal, decisions, next step, what was verified) in the active plan folder and give the command to resume; under bin/claude-relay, end with bin/relay-loop <note> so the next session starts by itself. Asks once per session.")}'
+jq -n --arg p "$PCT" '{decision:"block", reason:("CONTEXT: about \($p)% used. Finish the current step, then ask the user: hand off to a fresh session? On yes, write a handoff note (goal, decisions, next step, what was verified) in the active plan folder and give the command to resume; under claude-relay, end with relay-loop <note> so the next session starts by itself. Asks once per session.")}'

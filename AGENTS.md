@@ -62,7 +62,7 @@ Also classify: bug | feature | refactor | question.
     After merge: `knowledge-capture` (if installed). On "close and clear": remove what the task created (dev sites,
     lanes via `lane done` + `lane rm`, worktrees, merged or fully pushed branches, scratch files); it never deletes unpushed or uncommitted work.
 One task per session: a new plan gets a fresh session with a short handoff note.
-A handoff ends with `bin/relay-loop`: under `bin/claude-relay` the next session starts by itself.
+A handoff ends with `relay-loop <note>` (on PATH from the plugin, or `~/.claude/bin` in a copy install): under `claude-relay` the next session starts by itself.
 
 ## 4. Skill map — one owner per job; everyone else defers or is called BY the owner
 | Job | Owner | Defers |

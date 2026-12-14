@@ -128,7 +128,15 @@ assert_contains "skill map routes parallel PRs to lane boss mode" "$(grep '^| Bu
 assert_contains "skill map names wrapup" "$(grep '^| Wrap-up' CLAUDE.md)" "\`wrapup\`"
 assert_contains "enforced list names the PR review gate" "$(sed -n '/^## 6\./,/^## 7\./p' CLAUDE.md)" "PreToolUse(Bash) \`pr-review-gate.sh\`"
 assert_contains "enforced list names the lane guard" "$(sed -n '/^## 6\./,/^## 7\./p' CLAUDE.md)" "PreToolUse \`lane-guard.sh\`"
-assert_contains "handoff ends with relay-loop" "$(cat CLAUDE.md)" "A handoff ends with \`bin/relay-loop\`"
+for f in CLAUDE.md skills/lane/SKILL.md hooks/ctx-handoff.sh bin/relay-loop bin/claude-relay; do
+  assert_not_contains "$f names no repo-relative bin/ command" "[$(grep -oE '(^|[ \`])bin/(relay-loop|lane|claude-relay)' "$f")]" "bin/"
+done
+assert_contains "handoff ends with relay-loop on PATH" "$(cat CLAUDE.md)" "A handoff ends with \`relay-loop <note>\`"
+assert_contains "lane skill names a command that resolves" "$(grep '^Command:' skills/lane/SKILL.md)" "\`~/.claude/bin/lane\`"
+assert_contains "copy install puts ~/.claude/bin on PATH" "$(sed -n '/^## Start here/,/^## /p' README.md)" 'export PATH="$HOME/.claude/bin:$PATH"'
+assert_contains "copy install adds the PATH line only once" "$(sed -n '/^## Start here/,/^## /p' README.md)" "grep -qsF '.claude/bin:\$PATH' ~/.zshrc ||"
+assert_contains "after install gets claude-relay onto PATH" "$(sed -n '/^## After install/,/^## /p' README.md)" '~/.claude/bin/claude-relay'
+assert_contains "3.0.0 upgrade adds the gh pr new ask rule" "$U30" '"Bash(gh pr new:*)"'
 for row in '`hooks/pr-review-gate.sh`' '`hooks/lane-guard.sh`' '`skills/wrapup`' '`skills/lane`' '`bin/relay-loop`' '`bin/lane`' '`agents/builder.md`'; do
   assert_contains "README lists $row" "$(grep '^| ' README.md)" "$row"
 done

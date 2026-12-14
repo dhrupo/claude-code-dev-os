@@ -76,7 +76,7 @@ unplanned = sorted(p for p in changed if not any(fnmatch(p, a) for a in allowed)
 no_test = any(SRC.search(p) and not TEST.search(p) for p in changed) and not any(TEST.search(p) for p in changed)
 ASSERT = re.compile(r"\bassert\w*\s*\(|\bexpect\s*\(|->assert\w*\(|\$this->assert|^[-+]\s*assert(_\w+)?\s")
 SKIP = re.compile(r"markTestSkipped|markTestIncomplete|->skip\(|\.(skip|only|fixme)\s*\(|\bx(it|describe|test)\s*\(")
-CONDITIONAL_SKIP = re.compile(r"\.skip\(\s*!?(?!true\b)[A-Za-z_$][\w.$]*\s*,")
+CONDITIONAL_SKIP = re.compile(r"\btest\.skip\((?!\s*(true\b|['\"`])).+,\s*['\"`][^'\"`]*['\"`]\s*\)\s*;?\s*$")
 in_head = lambda p: subprocess.run(["git", "-C", top, "cat-file", "-e", "HEAD:" + p], capture_output=True).returncode == 0
 weakened = []
 for p in changed:

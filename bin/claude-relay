@@ -1,6 +1,6 @@
 #!/bin/bash
 # claude-relay [claude flags]
-# Runs claude. While bin/relay-loop left a note for this terminal, starts the next session from that handoff.
+# Runs claude. While relay-loop left a note for this terminal, starts the next session from that handoff.
 # Later sessions get the same args minus -c, -r/--resume <id>, --session-id <id>, --from-pr <n> and -p, so pass no prompt here: it would repeat.
 STATE="${DEV_OS_STATE:-$HOME/.claude/state}"
 TTY="${DEV_OS_RELAY_TTY:-$(ps -o tty= -p $$ | tr -d ' ')}"

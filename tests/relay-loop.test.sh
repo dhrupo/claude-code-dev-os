@@ -99,6 +99,22 @@ rm -f "$NOTE"; sleep 30 & FAKE=$!
 assert_contains "a later line with claude in a path is not the start command" "$(sed -n 2p "$NOTE" 2>/dev/null)" "$(cd "$T/good" && pwd -P)"
 kill $FAKE 2>/dev/null; wait $FAKE 2>/dev/null
 
+# relay_note <html>: run relay-loop on that handoff with HOME=$T; prints its output, leaves the note.
+relay_note() {
+  printf '%s\n' "$1" > "$T/work/folder.html"; rm -f "$NOTE"; sleep 30 & FAKE=$!
+  (cd "$T/work" && HOME=$T DEV_OS_RELAY_LOOP=1 CLAUDE_PID=$FAKE "$ROOT/bin/relay-loop" "$T/work/folder.html" 2>&1)
+  kill $FAKE 2>/dev/null; wait $FAKE 2>/dev/null
+}
+relay_note "<pre><code>cd $T/good &amp;&amp; claude-relay</code></pre><p>Quoted: <code>cd $T/evil &amp;&amp; claude-relay --model x</code></p>" >/dev/null
+assert_contains "the first start command wins" "$(sed -n 2p "$NOTE" 2>/dev/null)" "$(cd "$T/good" && pwd -P)"
+relay_note "<pre><code>cd ~/good &amp;&amp; claude-relay</code></pre>" >/dev/null
+assert_contains "cd ~/dir resolves under HOME" "$(sed -n 2p "$NOTE" 2>/dev/null)" "$(cd "$T/good" && pwd -P)"
+relay_note "<pre><code>cd \"\$HOME/good\" &amp;&amp; claude-relay</code></pre>" >/dev/null
+assert_contains "cd \"\$HOME/dir\" resolves under HOME" "$(sed -n 2p "$NOTE" 2>/dev/null)" "$(cd "$T/good" && pwd -P)"
+[ "$(grep -c '/"$HOME"}' "$ROOT/bin/relay-loop")" = 1 ] && ok "the HOME replacement is quoted (bash 5.2 patsub)" || bad "the HOME replacement is quoted (bash 5.2 patsub)"
+out=$(relay_note "<pre><code>cd $T/missing &amp;&amp; claude-relay</code></pre>")
+assert_contains "a missing start folder is named" "$out" "$T/missing"
+
 # a note whose handoff vanished stops the loop
 rm -f "$LOG" "$T/ran"
 out=$(FAKE_GONE="$T/gone.html" "$ROOT/bin/claude-relay" 2>&1); rc=$?

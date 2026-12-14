@@ -59,12 +59,15 @@ assert_contains "plugin hook silent when wired by hand" "[$(prompt | CLAUDE_PLUG
 assert_contains "a different hook name does not silence it" "$(prompt | CLAUDE_PLUGIN_ROOT="$PWD" DEV_OS_USER_SETTINGS="$W/other.json" hooks/reminder.sh)" "<rules>"
 
 echo "# setup-check: push ask missing → said once; added → silent and re-armed"
-printf '{"permissions":{"ask":["Bash(git push:*)","Bash(git -C * push *)","Bash(gh pr create:*)"]}}' > "$W/ask.json"
+printf '{"permissions":{"ask":["Bash(git push:*)","Bash(git -C * push *)","Bash(gh pr create:*)"]}}' > "$W/ask3.json"
+jq '.permissions.ask += ["Bash(gh pr new:*)"]' "$W/ask3.json" > "$W/ask.json"
 sc() { DEV_OS_USER_SETTINGS="$1" hooks/setup-check.sh </dev/null 2>&1; }
 assert_contains "missing ask → one message" "$(sc "$W/none.json")" "README"
 assert_contains "second session silent" "[$(sc "$W/none.json")]" "[]"
 assert_contains "ask present → silent" "[$(sc "$W/ask.json")]" "[]"
 assert_contains "removed again → warns again" "$(sc "$W/none.json")" "README"
+rm -f "$DEV_OS_STATE/setup-check.warned"
+assert_contains "the gh pr new ask missing → one message" "$(sc "$W/ask3.json")" "gh pr new"
 
 echo "# both read the active config folder (CLAUDE_CONFIG_DIR), not always ~/.claude"
 mkdir -p "$W/cfg" && printf '{}' > "$W/cfg/settings.json" && rm -f "$DEV_OS_STATE/setup-check.warned"
@@ -92,7 +95,7 @@ printf '{"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"\\"
 assert_contains "another tool's hook with the same name does not silence the kit's" "$(prompt | CLAUDE_PLUGIN_ROOT="$PWD" DEV_OS_USER_SETTINGS="$W/sameName.json" hooks/reminder.sh)" "<rules>"
 assert_contains "a quoted hand-wired kit copy still counts" "[$(prompt | CLAUDE_PLUGIN_ROOT="$PWD" DEV_OS_USER_SETTINGS="$W/quoted.json" hooks/reminder.sh)]" "[]"
 printf '{"permissions":{"ask":["Bash(git push:*)"]}}' > "$W/onlypush.json"; rm -f "$DEV_OS_STATE/setup-check.warned"
-assert_contains "setup-check wants all three ask rules" "$(DEV_OS_USER_SETTINGS="$W/onlypush.json" hooks/setup-check.sh </dev/null)" "README"
+assert_contains "setup-check wants all four ask rules" "$(DEV_OS_USER_SETTINGS="$W/onlypush.json" hooks/setup-check.sh </dev/null)" "README"
 ( umask 022
   printf '{"tool_name":"Skill","tool_input":{"skill":"x"},"cwd":"/p","session_id":"s1"}' | env -u CLAUDE_PLUGIN_ROOT DEV_OS_STATE="$W/st-skill" hooks/skill-log.sh
   env -u CLAUDE_PLUGIN_ROOT DEV_OS_USER_SETTINGS="$W/none.json" DEV_OS_STATE="$W/st-setup" hooks/setup-check.sh >/dev/null </dev/null )

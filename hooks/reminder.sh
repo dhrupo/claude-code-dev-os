@@ -24,7 +24,10 @@ fi
 PR_LINK_PATTERN='https://(www\.)?github\.com/[^/[:space:]]+/[^/[:space:]]+/pull/[0-9]+(#[A-Za-z0-9_-]+)?'
 if [ -z "$NOTIFICATION" ] && [[ $PROMPT =~ $PR_LINK_PATTERN ]]; then
   printf '%s' " PR link: validate every finding, then run reflect on each VALID one before drafting replies."
-  LOG=$(learn_log) && printf '%s' "$PROMPT" | grep -oE "$PR_LINK_PATTERN" | sort -u \
+  # Only a review that came in is a mistake to learn from; a teammate's PR link is not.
+  REVIEW_CAME_IN="(reviews? (is|are)|review's) in([^[:alnum:]]|$)|#pullrequestreview-|#discussion_r"
+  printf '%s' "$PROMPT" | grep -qiE "$REVIEW_CAME_IN" \
+    && LOG=$(learn_log) && printf '%s' "$PROMPT" | grep -oE "$PR_LINK_PATTERN" | sort -u \
     | jq -Rc '{time:(now*1000|floor), type:"pr-review", note:.}' >> "$LOG"
 fi
 printf "%s" "</rules>"

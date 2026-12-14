@@ -16,7 +16,7 @@ Posts: **[v1 — one rulebook, a 12-step relay](https://dev.to/dhrupo/how-i-set-
 ```
 
 You get the relay skills (`dev-os:plan`, `dev-os:plan-check`, …), the `scout`, `review-lens` and `builder` agents, the hooks,
-and `gate-install`, `lane`, `relay-loop` and `claude-relay` on the agent's PATH. Then do the three steps in [After install](#after-install): a plugin can't
+and `gate-install`, `lane`, `relay-loop` and `claude-relay` on the agent's PATH. Then do the steps in [After install](#after-install): a plugin can't
 add your rulebook, your push/PR ask rules or a status line. Using Codex, Cursor or another agent, or prefer files you
 can edit? Use [Start here](#start-here) instead.
 
@@ -36,6 +36,9 @@ hook stays quiet, so nothing runs twice. To move from the copied hooks to the pl
 3. Status line (optional): `mkdir -p ~/.claude/hooks; [ -e ~/.claude/hooks/statusline.sh ] || curl -fsSL "$RAW/hooks/statusline.sh" -o ~/.claude/hooks/statusline.sh`,
    `chmod +x` it, and set `statusLine` as in `settings.example.json`. Without it, `ctx-handoff.sh` can't see the
    context % and stays quiet.
+4. Self-starting handoffs (optional): the plugin's `bin` is on the agent's PATH, not your terminal's. Run
+   `mkdir -p ~/.claude/bin; curl -fsSL "$RAW/bin/claude-relay" -o ~/.claude/bin/claude-relay; chmod +x ~/.claude/bin/claude-relay`,
+   then start sessions with `~/.claude/bin/claude-relay` instead of `claude`.
 
 ## What's inside
 
@@ -75,8 +78,8 @@ hook stays quiet, so nothing runs twice. To move from the copied hooks to the pl
 | `agents/scout.md` | Read-only finder for one angle (spawn 2-4 at once) |
 | `agents/review-lens.md` | Read-only reviewer for one lens (Skeptic, Architect, Minimalist) or one finding's verifier |
 | `agents/builder.md` | Builds one slice inside one lane for the boss: red test first, then the fix, then a fixed report; never pushes |
-| `bin/relay-loop`, `bin/claude-relay` | Run `claude-relay` instead of `claude`; a handoff that ends with `relay-loop <note>` starts the next session by itself, with your launch flags minus `-c`, `--resume`, `--session-id`, `--from-pr` and `-p` (pass no prompt to `claude-relay`) |
-| `tests/` | 614 checks for every hook, the gate and the kit shape (`bash tests/run.sh`) |
+| `bin/relay-loop`, `bin/claude-relay` | Run `claude-relay` (from `~/.claude/bin`, see install) instead of `claude`; a handoff that ends with `relay-loop <note>` starts the next session by itself, with your launch flags minus `-c`, `--resume`, `--session-id`, `--from-pr` and `-p` (pass no prompt to `claude-relay`) |
+| `tests/` | 669 checks for every hook, the gate and the kit shape (`bash tests/run.sh`) |
 
 Needs: `git`, `bash`, `python3`, `jq`.
 
@@ -122,6 +125,7 @@ cp -n "$KIT/claude.gitignore" ~/.claude/.gitignore
 ```bash
 cp -n "$KIT/CLAUDE.md" "$KIT/lessons.md" ~/.claude/
 mkdir -p ~/.claude/bin; cp -n "$KIT"/bin/{gate-install,lane,relay-loop,claude-relay} ~/.claude/bin/
+grep -qsF '.claude/bin:$PATH' ~/.zshrc || echo 'export PATH="$HOME/.claude/bin:$PATH"' >> ~/.zshrc   # bash: ~/.bashrc in both places; open a new terminal after
 ```
 
 **3. Turn on the test gate in a project** (one line: the command that runs that project's tests):
@@ -229,6 +233,8 @@ rm -rf ~/.claude/skills/explain-this
 ```
 
 Then wire the two new hooks from `settings.example.json` (`PreToolUse` Bash and Edit/Write, `PostToolUse` Bash).
+Plugin or copy install: add `"Bash(gh pr new:*)"` to `permissions.ask` in `~/.claude/settings.json`; `gh pr new` opens a PR too.
+Copy install: put `~/.claude/bin` on your PATH as in [Start here](#start-here) step 2, so `lane`, `relay-loop` and `claude-relay` resolve.
 Plugin install with hand-wired hooks from 2.x? Run the first `cp` line too: the old `skill-log.sh` logs no repo or branch, so the PR gate blocks every PR.
 Copied the skills into `~/.agents/skills` for Codex? Copy the same skills there and remove its `explain-this` too.
 

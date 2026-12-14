@@ -26,6 +26,8 @@ assert_contains "log line holds the branch" "$(tail -1 "$DEV_OS_STATE/skill-usag
 echo "# each missing review blocks"
 expect "blocks when nothing ran" "$(gate)" 2
 expect "an unparsable command with a pr news word is not blocked" "$(run "gh pr list --search 'pr news")" 0
+expect "an unparsable PR command split over lines is blocked" "$(run "gh \\
+  $P --title \"it's")" 2
 skill simplify; skill code-review
 expect "blocks without ponytail-review" "$(gate)" 2
 assert_contains "names ponytail-review" "$(cat "$T/err")" "ponytail-review"
@@ -85,10 +87,36 @@ expect "{ is caught" "$(run "{ gh $P; }")" 2
 expect "time is caught" "$(run "time gh $P")" 2
 expect "coproc is caught" "$(run "coproc gh $P")" 2
 expect "a function body is caught" "$(run "function f { gh $P; }; f")" 2
+expect "a redirect before gh is caught" "$(run ">x gh $P")" 2
+expect "an fd redirect before gh is caught" "$(run "2>/dev/null gh $P")" 2
+expect "an input redirect before gh is caught" "$(run "</dev/null gh $P")" 2
+expect "an assignment then a redirect is caught" "$(run "FOO=1 >x gh $P")" 2
+expect "a redirect glued to && is caught" "$(run "true&&>x gh $P")" 2
+expect "a redirect between gh and pr is caught" "$(run "gh >x $P")" 2
+expect "a redirect target named gh is not a PR" "$(run ">gh $P")" 0
+expect "a process substitution is still its own command" "$(run "diff <(gh $P) x")" 2
 assert_contains "example settings ask before pr new" "$(jq -r '.permissions.ask[]' ../settings.example.json)" "Bash(gh $N:*)"
 reviews
 expect "cd ~/repo targets that repo" "$(CWD=$O HOME=$T run "cd ~/repo && gh $P")" 0
 expect "cd x; targets that repo" "$(CWD=$O run "cd $R; gh $P")" 0
+expect "a cd after another command targets that repo" "$(CWD=$T run "git status && cd $R && gh $P")" 0
+expect "a cd after the PR command is not its folder" "$(run "gh $P && cd $T && true")" 0
+echo "# no repo resolves: fail closed (reviews are logged for the repo)"
+expect "a non-repo folder with --repo blocks" "$(CWD=$T run "gh $P --repo o/r --head lane/a --fill")" 2
+assert_contains "says to cd into the repo" "$(cat "$T/err")" "cd into the repo"
+expect "a later cd into a non-repo folder blocks" "$(run "git status && cd $T && gh $P")" 2
+S="$T/my-gh tool"; mkdir "$S" && git -C "$S" init -q -b feat/x && git -C "$S" -c user.name=t -c user.email=t@t commit -q --allow-empty -m a; reviews "$S"
+expect "a quoted cd path with gh and a space targets that repo" "$(CWD=$T run "cd \"$S\" && gh $P")" 0
+expect "a gh word in an earlier command keeps the cd" "$(CWD=$T run "echo gh rocks; cd $R && gh $P")" 0
+expect "a cd on its own line targets that repo" "$(CWD=$T run "cd $R
+gh $P")" 0
+expect "a cd in a subshell targets that repo" "$(CWD=$T run "(cd $R && gh $P)")" 0
+expect "cd x || exit targets that repo" "$(CWD=$T run "cd $R || exit 1; gh $P")" 0
+expect "a cd after leading spaces targets that repo" "$(CWD=$T run "  cd $R && gh $P")" 0
+expect "a cd in a { } group targets that repo" "$(CWD=$T run "{ cd $R; gh $P; }")" 0
+expect "if cd x; then targets that repo" "$(CWD=$T run "if cd $R; then gh $P; fi")" 0
+expect "a cd inside the PR body is not its folder" "$(CWD=$T run "cd $R && gh $P --body \"Steps:
+cd $T && gh pr new\"")" 0
 rm "$DEV_OS_STATE/skill-usage.jsonl"
 
 echo "# other repo or branch does not count"

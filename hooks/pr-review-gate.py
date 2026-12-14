@@ -6,6 +6,9 @@ WRAPPERS = {"env", "command", "builtin", "exec", "nohup", "sudo", "time", "nice"
 KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "coproc"}
 COMMAND_PREFIXES = WRAPPERS | KEYWORDS
 PR_VERBS = ("create", "new")
+PR_COMMAND = re.compile(r"\bgh\b.*?\bpr\s+(" + "|".join(PR_VERBS) + r")\b", re.S)
+PR_VERB = re.compile(r"\bpr\s+(" + "|".join(PR_VERBS) + r")\b")
+CD = re.compile(r"(?:^|[;&|({\n])\s*(?:(?:if|then|do|else)\s+)?cd\s+(\"[^\"]*\"|'[^']*'|\S+)(?=\s*(?:&&|\|\||;|\n))")
 SHELLS = {"bash", "sh", "zsh", "dash", "eval"}
 WRAPPER_VALUE_FLAGS = {"-u", "-g", "-a", "-s", "-k", "-C"}
 GH_VALUE_FLAGS = {"-R", "--repo", "--hostname"}
@@ -37,16 +40,29 @@ def without_heredoc_bodies(text):
     return "\n".join(kept)
 
 
+PUNCT = ";&|()<>`\n"
+PUNCT_SET = frozenset(PUNCT)
+OPERATOR = re.compile(r"&&|\|\||&>>?|[<>]+[&|]?|[;&|()`\n]")
+
+
+# A redirect (>x, 2>/dev/null) is dropped with its target, so ">x gh pr create" still reads as gh.
 def command_segments(text):
-    lexer = shlex.shlex(without_heredoc_bodies(text), posix=True, punctuation_chars=";&|()<>`\n")
+    lexer = shlex.shlex(without_heredoc_bodies(text), posix=True, punctuation_chars=PUNCT)
     lexer.whitespace, lexer.whitespace_split, lexer.commenters = " \t", True, ""
-    segments, segment = [], []
+    segments, segment, skip_target = [], [], False
     for word in list(lexer):
-        if set(word) <= set(";&|()<>`\n"):
-            segments.append(segment)
-            segment = []
-        else:
-            segment.append(word)
+        if not set(word) <= PUNCT_SET:
+            if not skip_target:
+                segment.append(word)
+            skip_target = False
+            continue
+        for op in OPERATOR.findall(word):
+            skip_target = "<" in op or ">" in op
+            if skip_target and segment and segment[-1].isdigit():
+                segment.pop()
+            elif not skip_target:
+                segments.append(segment)
+                segment = []
     return segments + [segment]
 
 
@@ -125,19 +141,24 @@ def main():
     try:
         opened = opens_pr(command)
     except ValueError:
-        opened = bool(re.search(r"gh\s.*pr\s+(" + "|".join(PR_VERBS) + r")\b", command))
+        opened = bool(PR_COMMAND.search(command))
     if not opened:
         return 0
     cwd = event.get("cwd", ".")
-    cd = re.match(r"\s*cd\s+(\S+)\s*(&&|;)", command)
-    target = cd and os.path.join(cwd, os.path.expandvars(os.path.expanduser(cd.group(1).strip("\"'"))))
+    verb = PR_VERB.search(mask_quotes_and_arithmetic(command))
+    cds = CD.findall(command[:verb.start()] if verb else command)
+    target = cds and os.path.join(cwd, os.path.expandvars(os.path.expanduser(cds[-1].strip("\"'"))))
     if target and os.path.isdir(target):
         cwd = target
     repo, _, branch = git(cwd, "rev-parse", "--show-toplevel", "--abbrev-ref", "HEAD").partition("\n")
+    post = event.get("hook_event_name") == "PostToolUse"
     if not repo:
-        return 0
+        if post:
+            return 0
+        sys.stderr.write("PR gate: no git repo here, so the reviews cannot be checked. cd into the repo first, then open the PR.\n")
+        return 2
     prs = os.path.join(STATE, "pr-opened.jsonl")
-    if event.get("hook_event_name") == "PostToolUse":
+    if post:
         if "/pull/" in json.dumps(event.get("tool_response", "")):
             os.umask(0o077)
             os.makedirs(STATE, exist_ok=True)

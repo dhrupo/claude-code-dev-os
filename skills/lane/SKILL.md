@@ -5,7 +5,7 @@ description: 'Several tasks in one repo at once, each in its own lane (git workt
 
 # Lane: one task, one worktree
 
-Command: `bin/lane` from the kit (run with no arguments for usage). Lanes live in `$DEV_OS_LANES` (default `~/.dev-os/lanes`), one folder per lane: `<id>/<repo>` is the worktree, `<id>/base/<repo>` is the frozen base.
+Command: `lane` (on PATH from the plugin; copy install: `~/.claude/bin/lane`). Run it with no arguments for usage. Lanes live in `$DEV_OS_LANES` (default `~/.dev-os/lanes`), one folder per lane: `<id>/<repo>` is the worktree, `<id>/base/<repo>` is the frozen base.
 
 ## When
 - Two or more tasks in the same repo at the same time, in separate windows or as agents in one window.

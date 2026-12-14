@@ -22,6 +22,24 @@ assert_contains "PR link logged"         "$(cat "$DEV_OS_STATE/learn-s1.jsonl")"
 assert_contains "log names the PR"       "$(cat "$DEV_OS_STATE/learn-s1.jsonl")" "acme/widgets/pull/42"
 assert_not_contains "no link, no hint"   "$(prompt "fix the export")" "PR link"
 
+echo "# only a review that came in is logged; other PR links keep the hint"
+rm -f "$DEV_OS_STATE/learn-s1.jsonl"
+for p in "please review https://github.com/acme/widgets/pull/50" "https://github.com/acme/widgets/pull/51/files" "https://github.com/acme/widgets/pull/52#issuecomment-1 fixed?"; do
+  assert_contains "hint still shown: $p" "$(prompt "$p")" "PR link: validate every finding"
+done
+assert_contains "no row for a PR link that is not a review" "$(cat "$DEV_OS_STATE/learn-s1.jsonl" 2>/dev/null || echo none)" "none"
+prompt "review is in https://github.com/acme/widgets/pull/53" >/dev/null
+assert_contains "review is in without an anchor is logged" "$(cat "$DEV_OS_STATE/learn-s1.jsonl")" "acme/widgets/pull/53"
+prompt "see https://github.com/acme/widgets/pull/54#pullrequestreview-7" >/dev/null
+assert_contains "a review anchor is logged" "$(cat "$DEV_OS_STATE/learn-s1.jsonl")" "acme/widgets/pull/54"
+for p in "reviews are in https://github.com/acme/widgets/pull/55" "https://github.com/acme/widgets/pull/56#discussion_r998 fix this" "Review's in https://github.com/acme/widgets/pull/57"; do
+  prompt "$p" >/dev/null
+  assert_contains "a review that came in is logged: $p" "$(cat "$DEV_OS_STATE/learn-s1.jsonl")" "$(grep -oE 'acme/widgets/pull/[0-9]+' <<<"$p")"
+done
+
+rm -f "$DEV_OS_STATE/learn-s1.jsonl"
+prompt "the review is incomplete, see https://github.com/acme/widgets/pull/58" >/dev/null
+assert_contains "review is incomplete is not a review that came in" "$(cat "$DEV_OS_STATE/learn-s1.jsonl" 2>/dev/null || echo none)" "none"
 echo "# a background notification is never read as a correction or a PR review"
 OUT=$(prompt $'no, the job failed\n<task-notification>https://github.com/acme/widgets/pull/43</task-notification>')
 assert_not_contains "notification: no PR hint"   "$OUT" "PR link"

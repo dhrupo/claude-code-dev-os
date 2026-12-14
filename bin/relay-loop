@@ -1,6 +1,6 @@
 #!/bin/bash
 # relay-loop <handoff.html|handoff.md>
-# Run at the end of a handoff: leaves a note for bin/claude-relay, then ends this session so the next one starts from the handoff.
+# Run at the end of a handoff: leaves a note for claude-relay, then ends this session so the next one starts from the handoff.
 HANDOFF="${1:-}"
 STATE="${DEV_OS_STATE:-$HOME/.claude/state}"
 
@@ -13,15 +13,19 @@ fall_back() { echo "relay-loop: $1; nothing ended. Give the start command by han
 # Prefer the folder the handoff's start command ("cd <dir> && ... claude...") names; the shell may have drifted.
 pick_next_folder() {
   local dir
-  dir=$(sed -nE 's/.*cd ([^ <&]+) (&amp;&amp;|&&) (.*(&amp;&amp;|&&) )?([A-Za-z_][A-Za-z0-9_]*=[^ <]* )*([^ <]*\/)?claude.*/\1/p' "$HANDOFF" | tail -1)
+  dir=$(grep -oE 'cd [^ <&]+ (&amp;&amp;|&&) ([^<]*(&amp;&amp;|&&) )?([A-Za-z_][A-Za-z0-9_]*=[^ <]* )*([^ <]*/)?claude' "$HANDOFF" \
+    | head -1 | sed -E 's/^cd ([^ ]+) .*/\1/')
+  dir=${dir#[\"\']}; dir=${dir%[\"\']}
+  dir=${dir/#\~/"$HOME"}; dir=${dir/#\$HOME/"$HOME"}
   if [ -d "$dir" ]; then
     git -C "$dir" rev-parse --show-toplevel 2>/dev/null || (cd "$dir" && pwd -P)
     return 0
   fi
+  [ -z "$dir" ] || echo "relay-loop: start folder $dir not found; using this folder instead." >&2
   git rev-parse --show-toplevel 2>/dev/null || pwd -P
 }
 
-[ -n "${DEV_OS_RELAY_LOOP:-}" ] || fall_back "not running under bin/claude-relay"
+[ -n "${DEV_OS_RELAY_LOOP:-}" ] || fall_back "not running under claude-relay"
 [ -n "${CLAUDE_PID:-}" ] || fall_back "CLAUDE_PID is not set"
 TTY="${DEV_OS_RELAY_TTY:-$(ps -o tty= -p "$CLAUDE_PID" 2>/dev/null | tr -d ' ')}"
 case "$TTY" in ''|'?'|'??') fall_back "this session has no terminal" ;; esac

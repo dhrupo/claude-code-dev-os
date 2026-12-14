@@ -65,6 +65,20 @@ assert_not_contains "conditional skip is not weakened" "$(stop)" "TEST WEAKENED"
 rm -f "$GITDIR/dev-os-scope.warned"
 printf 'assert(1);\nassert(2);\nassert result == 3\ntest.skip("flaky");\n' > "$REPO/tests/ExportTest.php"
 assert_contains "bare skip names its line" "$(stop)" 'new skip: test.skip('
+for line in 'it.skip(name, () => {});' 'describe.skip(suiteName, fn);' 'test.skip(title, fn);'; do
+  rm -f "$GITDIR/dev-os-scope.warned"
+  printf 'assert(1);\nassert(2);\nassert result == 3\n%s\n' "$line" > "$REPO/tests/ExportTest.php"
+  assert_contains "a skip with a variable title is named: $line" "$(stop)" "new skip: $line"
+done
+rm -f "$GITDIR/dev-os-scope.warned"
+printf 'assert(1);\nassert(2);\nassert result == 3\ntest.skip(browserName === '"'webkit'"', '"'not supported'"');\n' > "$REPO/tests/ExportTest.php"
+assert_not_contains "a comparison with a reason string is a gate" "$(stop)" "TEST WEAKENED"
+rm -f "$GITDIR/dev-os-scope.warned"
+printf 'assert(1);\nassert(2);\nassert result == 3\ntest.skip(({ browserName, isMobile }) => isMobile, '"'no touch'"');\n' > "$REPO/tests/ExportTest.php"
+assert_not_contains "a condition with a comma and a reason string is a gate" "$(stop)" "TEST WEAKENED"
+rm -f "$GITDIR/dev-os-scope.warned"
+printf 'assert(1);\nassert(2);\nassert result == 3\ntest.skip(title, async () => { expect(a, '"'msg'"') });\n' > "$REPO/tests/ExportTest.php"
+assert_contains "a skipped one-line test with a quoted string inside is weakened" "$(stop)" "TEST WEAKENED"
 git -C "$REPO" checkout -q tests/ExportTest.php src/Export.php
 rm -f "$GITDIR/dev-os-scope.warned"
 
