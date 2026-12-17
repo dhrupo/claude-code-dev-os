@@ -37,7 +37,7 @@ Run the real commands. Never report a result you couldn't see.
      to defaults and the fixture already holds defaults. Check: seed a non-default value first, assert the seed landed,
      and see red from a mutant that writes the defaults.
    - **A new focusable control on a shared screen** changes Tab order for every spec that walks that screen by keyboard,
-     even specs that never touch the changed logic. Check: `grep -rlE "keyboard\.press\(.(Shift\+)?Tab.\)" <e2e dir>`;
+     even specs that never touch the changed logic. Check: `grep -rlE "press\(.*[^A-Za-z]([A-Za-z]+\+)*Tab[^A-Za-z]" "<e2e dir>"`;
      add each hit that visits the screen to the covering run.
    - **Fixtures shaped like the real repo.** A toy fixture hides real bugs: run a tool once on a real repo and open
      what it built before calling it green.

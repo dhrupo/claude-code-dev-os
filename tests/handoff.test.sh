@@ -28,6 +28,8 @@ echo "$WORK/plans/a/scope.txt" > "$GITDIR/dev-os-scope"; stop >/dev/null
 echo "$WORK/plans/b/scope.txt" > "$GITDIR/dev-os-scope"
 OUT=$(stop); assert_contains "new plan flagged" "$OUT" "new task"
 assert_contains "names both plans" "$(printf '%s' "$OUT" | jq -r .reason)" '"a"'
+assert_contains "new-plan handoff note has the 80% note's fields" "$OUT" "(goal, where things are (repo or worktree, branch and its base), decisions, next step, what was verified)"
+assert_contains "new-plan handoff inputs must exist" "$OUT" "every file its next step names must exist"
 assert_contains "only once per plan" "[$(stop)]" "[]"
 
 echo "# after compaction: restate the plan and next task"

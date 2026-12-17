@@ -37,7 +37,22 @@ assert_contains "build-check walks lessons.md" "$BC" "Lessons walked"
 assert_contains "build-check keeps mechanical greps for demoted lessons" "$BC" "Mechanical greps"
 assert_contains "build-check seeds a non-default value before a kept-unchanged assert" "$BC" "seed a non-default value first"
 assert_contains "build-check widens the run to keyboard Tab walks" "$BC" "A new focusable control on a shared screen"
-assert_contains "build-check Tab-walk grep recurses and takes any quote" "$BC" 'grep -rlE "keyboard\.press\(.(Shift\+)?Tab.\)" <e2e dir>'
+TAB_RE=$(printf '%s\n' "$BC" | sed -n 's/.*grep -rlE "\([^"]*\)" "<e2e dir>".*/\1/p')
+E2E=$(mktemp -d); trap 'rm -rf "$E2E"' EXIT; mkdir -p "$E2E/sub"
+printf "await page.keyboard.press('Tab');\n" > "$E2E/keyboard.spec.ts"
+printf 'await page.keyboard.press("Shift+Tab");\n' > "$E2E/sub/shift.spec.ts"
+printf "await field.press('Tab');\n" > "$E2E/locator.spec.ts"
+printf "await page.keyboard.press('Tab', { delay: 50 });\n" > "$E2E/delay.spec.ts"
+printf "await page.press('#email', 'Tab');\n" > "$E2E/selector.spec.ts"
+printf "await page.keyboard.press('Control+Shift+Tab');\n" > "$E2E/chord.spec.ts"
+printf "await page.keyboard.press('Enter'); // open the Tabs panel\n" > "$E2E/enter.spec.ts"
+printf "await page.press('#tabs', 'Tabulate');\n" > "$E2E/word.spec.ts"
+printf "await page.press('li:nth-child(2) input', 'Tab');\n" > "$E2E/paren.spec.ts"
+TAB_HITS=$(cd "$E2E" && grep -rlE "${TAB_RE:-no grep found}" . | sort | tr '\n' ' ')
+assert_contains "build-check Tab-walk grep finds every press form, quoted dir, recursive" "$TAB_HITS" \
+  "./chord.spec.ts ./delay.spec.ts ./keyboard.spec.ts ./locator.spec.ts ./paren.spec.ts ./selector.spec.ts ./sub/shift.spec.ts "
+assert_not_contains "build-check Tab-walk grep skips Enter with Tabs in a comment" "$TAB_HITS" "enter.spec.ts"
+assert_not_contains "build-check Tab-walk grep skips Tab-prefixed words" "$TAB_HITS" "word.spec.ts"
 assert_contains "build-check walks mid-workflow items at keep rules" "$BC" "an item mid-workflow with no value yet"
 assert_contains "build-check: a background run is not a stop" "$BC" "a long background run is not a stop"
 assert_contains "build-check: a widened LIMITed query before a per-row filter" "$BC" "widens which rows a LIMITed query returns"

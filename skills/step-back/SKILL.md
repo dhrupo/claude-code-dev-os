@@ -7,7 +7,7 @@ description: Use after the step 6 review loop (and the deep review, when it runs
 
 1. `git diff <base>...HEAD` — read the ENTIRE diff top to bottom as if a stranger wrote it.
    Work not committed yet: `git diff $(git merge-base <base> HEAD)`. A plain `git diff <base>` also shows what landed on the base after you branched.
-   `<base>` is `origin/<base>` after `git fetch`: a stale local base shows already-merged commits as yours.
+   `<base>` is `origin/<base>` after `git fetch`: a stale local base shows already-merged commits as yours. No remote: the local `<base>`.
 2. Ask honestly: **would I approve this?** Anything surprising, half-finished, or wider than the plan?
 3. Confirm step 6 ran as CLAUDE.md defines it: `ponytail-review` (if installed), `/simplify`, `/code-review` with its valid findings fixed, tests re-run after. Round 2 is the last: its fixes get covering tests, not a 3rd review, and go under `Not proven:` with their commit. A review or its re-run missing → run it now.
    `pr-review-gate.sh` blocks `gh pr create` (or `gh pr new`) until the three reviews ran; it never checks fixed findings or re-run tests: this step does.
