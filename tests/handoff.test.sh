@@ -19,6 +19,8 @@ assert_contains "status line saves it" "$(cat "$DEV_OS_STATE/ctx-s1.txt")" "83"
 echo "# 80%+: ask once"
 OUT=$(stop); assert_contains "asks to hand off" "$OUT" "fresh session"
 assert_contains "handoff ends with relay-loop under claude-relay" "$OUT" "end with relay-loop <note>"
+assert_contains "handoff note says where things are" "$OUT" "where things are (repo or worktree, branch and its base)"
+assert_contains "handoff inputs must exist" "$OUT" "every file its next step names must exist"
 assert_contains "only once" "[$(stop)]" "[]"
 
 echo "# a second plan in the same session: ask once"

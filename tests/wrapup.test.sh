@@ -9,9 +9,15 @@ assert_contains "wrapup is named wrapup" "$(sed -n 's/^name: //p' skills/wrapup/
 assert_contains "wrapup writes the page in the plan folder (🔴)" "$W" "<plan folder>/wrapup.md"
 assert_contains "🟡 gets no page" "$W" "🟡: no page"
 assert_contains "wrapup blocks nothing" "$W" "It blocks nothing"
-for s in "## Why" "## What changed" "## Before / After" "## Decisions, left out, not proven"; do
+for s in "## Why" "## What changed" "## Before / After" "## Hand test" "## Decisions, left out, not proven"; do
   assert_contains "wrapup page has section $s" "$W" "$s"
 done
+assert_contains "wrapup hand test comes before the decisions" "$(printf '%s\n' "$W" | sed -n '/^4\. `## Hand test`/,$p')" "5. \`## Decisions, left out, not proven\`"
+assert_contains "wrapup hand test names where the code is" "$W" "git rev-parse --show-toplevel"
+assert_contains "wrapup hand test copies the runbook steps" "$W" "copy them from the runbook in \`evidence/\`"
+assert_contains "wrapup writes one page per PR on a multi-PR plan" "$W" "<plan folder>/wrapup-pr<n>.md"
+assert_contains "wrapup page opens by itself on macOS" "$W" "open \"<plan folder>/wrapup.md\""
+assert_contains "wrapup page opens by itself on Linux" "$W" "xdg-open"
 assert_contains "wrapup shows only saved evidence" "$W" "Show only what \`evidence/\` already holds"
 assert_contains "wrapup chat keeps Status then Not proven" "$W" "\`Status:\`, then \`Not proven:\`"
 assert_contains "step-back calls wrapup on 🔴 only" "$SB" "Then run \`wrapup\` (🔴 only)"
@@ -19,4 +25,9 @@ assert_contains "step-back runs reflect after wrapup" "$(printf '%s\n' "$SB" | s
 assert_contains "step-back hands off to one 5b + step 10 stop" "$SB" "the 5b hand test and the step 10 preview go out as one STOP"
 assert_contains "step-back checks the kept-safe tests ran" "$SB" "must be in the build-check covering run or the step 9 rerun"
 assert_contains "step-back summary lists Not proven" "$SB" "**Not proven:**"
+assert_contains "step-back diffs against origin base after fetch" "$SB" "\`<base>\` is \`origin/<base>\` after \`git fetch\`"
+assert_contains "wrapup lists files against origin base after fetch" "$W" "git diff origin/<base>...HEAD --stat"
+assert_contains "wrapup chat report links the page just written" "$W" "the path to the page just written"
+assert_contains "step-back reruns a guard older than the last edit" "$SB" "is stale: rerun it"
+assert_contains "step-back checks a moved check's inputs" "$SB" "A check moved to another step: list each input it reads"
 summary

@@ -35,6 +35,12 @@ assert_contains "build-check needs the tool's own result line" "$BC" "tool's own
 assert_contains "build-check checks every named spec ran" "$BC" "every named file shows up in the result"
 assert_contains "build-check walks lessons.md" "$BC" "Lessons walked"
 assert_contains "build-check keeps mechanical greps for demoted lessons" "$BC" "Mechanical greps"
+assert_contains "build-check seeds a non-default value before a kept-unchanged assert" "$BC" "seed a non-default value first"
+assert_contains "build-check widens the run to keyboard Tab walks" "$BC" "A new focusable control on a shared screen"
+assert_contains "build-check Tab-walk grep recurses and takes any quote" "$BC" 'grep -rlE "keyboard\.press\(.(Shift\+)?Tab.\)" <e2e dir>'
+assert_contains "build-check walks mid-workflow items at keep rules" "$BC" "an item mid-workflow with no value yet"
+assert_contains "build-check: a background run is not a stop" "$BC" "a long background run is not a stop"
+assert_contains "build-check: a widened LIMITed query before a per-row filter" "$BC" "widens which rows a LIMITed query returns"
 
 # plan
 assert_contains "plan copies Claude decides lines into tasks.md" "$PL" "Claude decides: <point>"

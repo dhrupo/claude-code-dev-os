@@ -143,4 +143,9 @@ done
 assert_contains "3.0.0 upgrade copies the new hooks" "$U30" 'cp -n "$KIT"/hooks/{pr-review-gate,lane-guard}.{sh,py} ~/.claude/hooks/'
 assert_contains "3.0.0 upgrade copies the new skills" "$U30" 'cp -Rn "$KIT/skills/wrapup" "$KIT/skills/lane" ~/.claude/skills/'
 assert_contains "3.0.0 upgrade overwrites changed hooks" "$U30" 'cp "$KIT"/hooks/{stop-check.py,skill-log.sh,reminder.sh,ctx-handoff.sh} ~/.claude/hooks/'
+U31=$(sed -n '/^## Upgrading to 3.1.0/,/^## /p' README.md)
+assert_contains "3.1.0 upgrade section exists" "$U31" "## Upgrading to 3.1.0"
+assert_contains "3.1.0 upgrade overwrites the changed skills" "$U31" 'for s in build-check step-back wrapup; do cp -R "$KIT/skills/$s/." ~/.claude/skills/$s/; done'
+assert_contains "3.1.0 upgrade overwrites the changed hook" "$U31" 'cp "$KIT/hooks/ctx-handoff.sh" ~/.claude/hooks/'
+assert_contains "3.1.0 upgrade sits above 3.0.0" "$(grep -m1 '^## Upgrading to 3\.' README.md)" "## Upgrading to 3.1.0"
 summary

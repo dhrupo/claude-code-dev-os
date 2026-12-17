@@ -70,7 +70,7 @@ hook stays quiet, so nothing runs twice. To move from the copied hooks to the pl
 | `hooks/skill-log.sh` | `PreToolUse(Skill)`: logs skill use with its repo and branch, for `learn.sh`, `meditate` and the PR review gate |
 | `hooks/statusline.sh` | Status line: model + context %; saves the % for `ctx-handoff.sh` |
 | `skills/plan` (+ `template/`), `plan-check`, `build-check`, `step-back` | The relay's gates; the plan template is proposal, tasks, scope.txt, evidence/ |
-| `skills/wrapup` | One wrap-up page per 🔴 task (why, what changed, before/after, not proven); step-back calls it |
+| `skills/wrapup` | One wrap-up page per 🔴 task (why, what changed, before/after, hand test, not proven); step-back calls it |
 | `skills/lane` (+ `bin/lane`) | Several tasks in one repo at once: a worktree per task with a frozen base, claimed files guarded, and boss mode (one session, a `builder` agent per lane) |
 | `skills/pre-merge-review`, `post-pr-review` | Deep review of your branch (lenses + a verifier per finding); review of someone else's PR, each finding proven by running it |
 | `skills/reflect` | Turns a mistake into a check, a skill edit or a lesson |
@@ -79,7 +79,7 @@ hook stays quiet, so nothing runs twice. To move from the copied hooks to the pl
 | `agents/review-lens.md` | Read-only reviewer for one lens (Skeptic, Architect, Minimalist) or one finding's verifier |
 | `agents/builder.md` | Builds one slice inside one lane for the boss: red test first, then the fix, then a fixed report; never pushes |
 | `bin/relay-loop`, `bin/claude-relay` | Run `claude-relay` (from `~/.claude/bin`, see install) instead of `claude`; a handoff that ends with `relay-loop <note>` starts the next session by itself, with your launch flags minus `-c`, `--resume`, `--session-id`, `--from-pr` and `-p` (pass no prompt to `claude-relay`) |
-| `tests/` | 698 checks for every hook, the gate and the kit shape (`bash tests/run.sh`) |
+| `tests/` | 722 checks for every hook, the gate and the kit shape (`bash tests/run.sh`) |
 
 Needs: `git`, `bash`, `python3`, `jq`.
 
@@ -206,6 +206,28 @@ cp "$KIT"/hooks/{learn,scope-guard,stop-check}.{sh,py} ~/.claude/hooks/
 
 A plugin-only install gets this with the plugin update. If you also wired copied hooks by hand, run the command above:
 the plugin steps aside for them.
+
+## Upgrading to 3.1.0
+
+3.1.0 copies the latest relay notes into the kit. No relay step changes.
+
+- wrapup: a 5th section, Hand test (where the code is, the app link, the runbook steps); one `wrapup-pr<n>.md` per PR
+  on a plan that ships several; the page opens by itself.
+- step-back: diff against `origin/<base>` after `git fetch`; rerun a guard run older than the last edit; a check moved
+  to another step needs its inputs at the new step.
+- build-check: seed a non-default value before a kept-unchanged assert, add keyboard Tab walks to the covering run,
+  walk mid-workflow items at keep rules, and two gotchas (a background run is not a stop; a widened LIMITed query).
+- `ctx-handoff.sh`: the handoff note says where things are, and every file its next step names must exist.
+
+A plugin install gets this with the plugin update. Copy install:
+
+```bash
+(cd ~/.claude && git add -A && git commit -m "Before 3.1.0")   # one commit to undo with git revert
+for s in build-check step-back wrapup; do cp -R "$KIT/skills/$s/." ~/.claude/skills/$s/; done
+cp "$KIT/hooks/ctx-handoff.sh" ~/.claude/hooks/
+```
+
+Copied the skills into `~/.agents/skills` for Codex? Copy the same three skills there too.
 
 ## Upgrading to 3.0.0
 

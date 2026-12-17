@@ -33,11 +33,19 @@ Run the real commands. Never report a result you couldn't see.
    - **Each new timer, lock, cache, retry or two-event flag** gets a failure-mode test (expiry mid-operation,
      contention, the second event never arrives). Cache keys carry every input that changes the answer; one test
      changes each input alone.
+   - **A "kept unchanged" assert on a fresh fixture** (`after` equals `before`) cannot fail when the regression resets
+     to defaults and the fixture already holds defaults. Check: seed a non-default value first, assert the seed landed,
+     and see red from a mutant that writes the defaults.
+   - **A new focusable control on a shared screen** changes Tab order for every spec that walks that screen by keyboard,
+     even specs that never touch the changed logic. Check: `grep -rlE "keyboard\.press\(.(Shift\+)?Tab.\)" <e2e dir>`;
+     add each hit that visits the screen to the covering run.
    - **Fixtures shaped like the real repo.** A toy fixture hides real bugs: run a tool once on a real repo and open
      what it built before calling it green.
 1c. **Missing-case walk.** Once per diff, before the final run, for each input or state the diff touches: case and
    spelling variants, long or non-Latin or right-to-left text, an empty list, a first page with nothing usable and
-   more pages after it, deleted or stale items, the same data reached another way. Each case gets a test or an
+   more pages after it, deleted or stale items, the same data reached another way,
+   an item mid-workflow with no value yet (queued, pending) at each keep rule before a delete or cleanup,
+   for each path that feeds it. Each case gets a test or an
    `n/a: <why>` line in `evidence/missing-cases.md`. A case that looks unreachable gets a trace of its input first.
 2. **E2E green (browser-visible changes).** The E2E test ran against the real running app and passed, and was seen red
    before the fix. A new test that is green before the fix: open its screenshot and check the fixture can reproduce at all.
@@ -87,6 +95,12 @@ Run the real commands. Never report a result you couldn't see.
 **Gotcha:** tests run the code the way production runs it. A transpiling runner can pass code the real runtime
 rejects: boot the real entrypoint once and hit one route.
 **Gotcha:** gate every commit on the test command's own exit code, never on a `| tail` or `| grep` stage.
+**Gotcha:** a long background run is not a stop. Meanwhile do work that edits no tested file (evidence pages, PR body
+draft, cold diff read), then end the turn naming the run still going.
+**Gotcha:** a change that widens which rows a LIMITed query returns (more statuses, types or tags) while a per-row
+filter runs after the query lets new rows the filter rejects take the limited slots, and so does a batch cap on a
+filter-then-fill loop. Check: `limit=1`, a newer row the filter rejects, an older row it keeps: the kept row shows on
+base and branch, also behind (cap + 1) rejected rows.
 
 ## Output
 One line per check, kid-simple, each marked PASS / FAIL / NOT_RUN / BLOCKED / N/A, then one line
